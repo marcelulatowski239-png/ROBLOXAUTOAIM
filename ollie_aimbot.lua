@@ -1,4 +1,4 @@
--- olliE Roblox Aimbot v9 — CameraType.Scriptable lock, centered GUI, RightShift toggle
+-- olliE Roblox Aimbot v11 — camera-only aim, no control flip, Tab GUI, V aim
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -17,9 +17,8 @@ local CONFIG = {
     part = "Head",
     team_check = true,
     lock_mode = "hard",
-    turn_character = false,
     aim_key = Enum.KeyCode.V,
-    gui_key = Enum.KeyCode.RightShift,
+    gui_key = Enum.KeyCode.Tab,
 }
 
 local current_target = nil
@@ -29,7 +28,7 @@ local saved_camera_type = nil
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aimbot_v9"
+gui.Name = "olliE_Aimbot_v11"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -64,8 +63,8 @@ tboxStroke.Thickness = 2
 tboxStroke.Parent = targetBox
 
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 280, 0, 380)
-main.Position = UDim2.new(0.5, -140, 0.5, -190)
+main.Size = UDim2.new(0, 280, 0, 340)
+main.Position = UDim2.new(0.5, -140, 0.5, -170)
 main.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
 main.BackgroundTransparency = 0.05
 main.BorderSizePixel = 0
@@ -96,7 +95,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -50, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 10)
 title.BackgroundTransparency = 1
-title.Text = "olliE  //  aimbot v9"
+title.Text = "olliE  //  aimbot v11"
 title.TextColor3 = Color3.fromRGB(240, 240, 255)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 17
@@ -286,14 +285,13 @@ local function make_toggle(label, y, default_on, callback)
 end
 
 make_toggle("TEAM CHECK", 240, CONFIG.team_check, function(v) CONFIG.team_check = v end)
-make_toggle("TURN BODY + HEAD", 268, CONFIG.turn_character, function(v) CONFIG.turn_character = v end)
-make_toggle("HARD LOCK", 296, true, function(v) CONFIG.lock_mode = v and "hard" or "smooth" end)
+make_toggle("HARD LOCK", 268, true, function(v) CONFIG.lock_mode = v and "hard" or "smooth" end)
 
 local footer = Instance.new("TextLabel")
 footer.Size = UDim2.new(1, -36, 0, 20)
-footer.Position = UDim2.new(0, 18, 0, 348)
+footer.Position = UDim2.new(0, 18, 0, 308)
 footer.BackgroundTransparency = 1
-footer.Text = "V  toggle aim  |  R-SHIFT  gui"
+footer.Text = "V  aim  |  TAB  gui"
 footer.TextColor3 = Color3.fromRGB(110, 110, 130)
 footer.Font = Enum.Font.Gotham
 footer.TextSize = 11
@@ -304,10 +302,10 @@ local openBtn = Instance.new("TextButton")
 openBtn.Size = UDim2.new(0, 90, 0, 30)
 openBtn.Position = UDim2.new(0, 20, 0, 20)
 openBtn.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
-openBtn.Text = "OPEN GUI"
+openBtn.Text = "OPEN GUI [TAB]"
 openBtn.TextColor3 = Color3.fromRGB(0, 255, 160)
 openBtn.Font = Enum.Font.GothamBold
-openBtn.TextSize = 12
+openBtn.TextSize = 11
 openBtn.BorderSizePixel = 0
 openBtn.Visible = false
 openBtn.Parent = gui
@@ -389,32 +387,11 @@ end
 
 local function aim_at(target_pos)
     local cam_pos = Camera.CFrame.Position
-    local dir = target_pos - cam_pos
-
     local target_cf = CFrame.lookAt(cam_pos, target_pos)
     if CONFIG.lock_mode == "hard" then
         Camera.CFrame = target_cf
     else
         Camera.CFrame = Camera.CFrame:Lerp(target_cf, math.clamp(CONFIG.smooth, 0.05, 1))
-    end
-
-    if CONFIG.turn_character then
-        local char = LocalPlayer.Character
-        if char then
-            local root = char:FindFirstChild("HumanoidRootPart")
-            local head = char:FindFirstChild("Head")
-            local yaw = math.atan2(-dir.X, -dir.Z)
-            local pitch = math.asin(math.clamp(dir.Unit.Y, -1, 1))
-            if root then
-                local cur = root.CFrame
-                root.CFrame = CFrame.new(cur.Position) * CFrame.Angles(0, yaw, 0)
-            end
-            if head and head:FindFirstChild("Neck") then
-                local neck = head.Neck
-                local base = CFrame.new(0, 0.8, 0)
-                neck.C0 = base * CFrame.Angles(pitch, 0, 0)
-            end
-        end
     end
 end
 
@@ -506,4 +483,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Aimbot v9 loaded. V = toggle aim, RightShift = GUI.")
+print("[olliE] Aimbot v11 loaded. V = aim, Tab = GUI.")

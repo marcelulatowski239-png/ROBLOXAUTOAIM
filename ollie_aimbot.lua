@@ -1,4 +1,4 @@
--- olliE Roblox Aimbot v4 — sleek GUI, LeftShift toggle, head/body tracking, auto-switch
+-- olliE Roblox Aimbot v5 — fixed load order, render priority, head/body turn, auto-switch
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -12,12 +12,12 @@ local CONFIG = {
     enabled = true,
     aim_active = false,
     fov = 220,
-    smooth = 0.45,
+    smooth = 0.35,
     min_dist = 3,
     max_dist = 600,
     part = "Head",
     team_check = true,
-    lock_mode = "hard",      -- "hard" or "smooth"
+    lock_mode = "hard",
     turn_character = true,
     aim_key = Enum.KeyCode.LeftShift,
     gui_key = Enum.KeyCode.F8,
@@ -26,22 +26,56 @@ local CONFIG = {
 local current_target = nil
 local current_part = nil
 
--- --- GUI parent ---
-local gui_parent = nil
+-- GUI parent
+local gui_parent = CoreGui
 pcall(function()
-    gui_parent = CoreGui
+    if not gui_parent then
+        gui_parent = LocalPlayer:WaitForChild("PlayerGui")
+    end
 end)
 if not gui_parent then
     gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 end
 
--- --- GUI ---
+-- GUI
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aimbot_v4"
+gui.Name = "olliE_Aimbot_v5"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = gui_parent
+
+-- FOV circle FIRST (referenced by sliders)
+local fovCircle = Instance.new("Frame")
+fovCircle.Size = UDim2.new(0, CONFIG.fov * 2, 0, CONFIG.fov * 2)
+fovCircle.Position = UDim2.new(0.5, -CONFIG.fov, 0.5, -CONFIG.fov)
+fovCircle.BackgroundTransparency = 1
+fovCircle.BorderSizePixel = 0
+fovCircle.Visible = false
+fovCircle.Parent = gui
+local fovCorner = Instance.new("UICorner")
+fovCorner.CornerRadius = UDim.new(1, 0)
+fovCorner.Parent = fovCircle
+local fovStroke = Instance.new("UIStroke")
+fovStroke.Color = Color3.fromRGB(0, 255, 160)
+fovStroke.Thickness = 1.5
+fovStroke.Transparency = 0.35
+fovStroke.Parent = fovCircle
+
+-- Target box
+local targetBox = Instance.new("Frame")
+targetBox.Size = UDim2.new(0, 40, 0, 40)
+targetBox.BackgroundTransparency = 1
+targetBox.BorderSizePixel = 0
+targetBox.Visible = false
+targetBox.Parent = gui
+local tboxStroke = Instance.new("UIStroke")
+tboxStroke.Color = Color3.fromRGB(255, 70, 70)
+tboxStroke.Thickness = 2
+tboxStroke.Parent = targetBox
+local tboxCorner = Instance.new("UICorner")
+tboxCorner.CornerRadius = UDim.new(0, 6)
+tboxCorner.Parent = targetBox
 
 -- Main panel
 local main = Instance.new("Frame")
@@ -64,7 +98,6 @@ mainStroke.Thickness = 1.5
 mainStroke.Transparency = 0.25
 mainStroke.Parent = main
 
--- Soft gradient bar at top
 local topBar = Instance.new("Frame")
 topBar.Size = UDim2.new(1, 0, 0, 4)
 topBar.Position = UDim2.new(0, 0, 0, 0)
@@ -75,19 +108,17 @@ local topCorner = Instance.new("UICorner")
 topCorner.CornerRadius = UDim.new(1, 0)
 topCorner.Parent = topBar
 
--- Title
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -50, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 10)
 title.BackgroundTransparency = 1
-title.Text = "olliE  //  aimbot"
+title.Text = "olliE  //  aimbot v5"
 title.TextColor3 = Color3.fromRGB(240, 240, 255)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 17
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = main
 
--- Status dot
 local dot = Instance.new("Frame")
 dot.Size = UDim2.new(0, 10, 0, 10)
 dot.Position = UDim2.new(1, -26, 0, 24)
@@ -109,7 +140,6 @@ status.TextSize = 12
 status.TextXAlignment = Enum.TextXAlignment.Left
 status.Parent = main
 
--- Target line
 local targetLine = Instance.new("TextLabel")
 targetLine.Size = UDim2.new(1, -36, 0, 18)
 targetLine.Position = UDim2.new(0, 18, 0, 68)
@@ -121,7 +151,6 @@ targetLine.TextSize = 12
 targetLine.TextXAlignment = Enum.TextXAlignment.Left
 targetLine.Parent = main
 
--- Divider
 local function divider(y)
     local d = Instance.new("Frame")
     d.Size = UDim2.new(1, -36, 0, 1)
@@ -129,11 +158,10 @@ local function divider(y)
     d.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
     d.BorderSizePixel = 0
     d.Parent = main
-    return d
 end
 divider(94)
 
--- Slider builder
+-- Slider builder (fovCircle exists by now)
 local function make_slider(label, y, min, max, default, is_float, callback)
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(0.5, 0, 0, 16)
@@ -188,6 +216,7 @@ local function make_slider(label, y, min, max, default, is_float, callback)
     local function set_from_x(x)
         local abs = bar.AbsolutePosition.X
         local width = bar.AbsoluteSize.X
+        if width <= 0 then return end
         local alpha = math.clamp((x - abs) / width, 0, 1)
         local v = min + (max - min) * alpha
         if is_float then v = math.floor(v * 100) / 100 else v = math.floor(v) end
@@ -228,7 +257,7 @@ make_slider("RANGE", 196, 20, 1000, CONFIG.max_dist, false, function(v)
     CONFIG.max_dist = v
 end)
 
--- Toggle row
+-- Toggle builder
 local function make_toggle(label, y, default_on, callback)
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, -70, 0, 26)
@@ -280,7 +309,6 @@ make_toggle("TEAM CHECK", 240, CONFIG.team_check, function(v) CONFIG.team_check 
 make_toggle("TURN BODY + HEAD", 268, CONFIG.turn_character, function(v) CONFIG.turn_character = v end)
 make_toggle("HARD LOCK", 296, true, function(v) CONFIG.lock_mode = v and "hard" or "smooth" end)
 
--- Keybind footer
 local footer = Instance.new("TextLabel")
 footer.Size = UDim2.new(1, -36, 0, 20)
 footer.Position = UDim2.new(0, 18, 0, 328)
@@ -292,39 +320,7 @@ footer.TextSize = 11
 footer.TextXAlignment = Enum.TextXAlignment.Left
 footer.Parent = main
 
--- FOV circle
-local fovCircle = Instance.new("Frame")
-fovCircle.Size = UDim2.new(0, CONFIG.fov * 2, 0, CONFIG.fov * 2)
-fovCircle.Position = UDim2.new(0.5, -CONFIG.fov, 0.5, -CONFIG.fov)
-fovCircle.BackgroundTransparency = 1
-fovCircle.BorderSizePixel = 0
-fovCircle.Visible = false
-fovCircle.Parent = gui
-local fovCorner = Instance.new("UICorner")
-fovCorner.CornerRadius = UDim.new(1, 0)
-fovCorner.Parent = fovCircle
-local fovStroke = Instance.new("UIStroke")
-fovStroke.Color = Color3.fromRGB(0, 255, 160)
-fovStroke.Thickness = 1.5
-fovStroke.Transparency = 0.35
-fovStroke.Parent = fovCircle
-
--- Target box
-local targetBox = Instance.new("Frame")
-targetBox.Size = UDim2.new(0, 40, 0, 40)
-targetBox.BackgroundTransparency = 1
-targetBox.BorderSizePixel = 0
-targetBox.Visible = false
-targetBox.Parent = gui
-local tboxStroke = Instance.new("UIStroke")
-tboxStroke.Color = Color3.fromRGB(255, 70, 70)
-tboxStroke.Thickness = 2
-tboxStroke.Parent = targetBox
-local tboxCorner = Instance.new("UICorner")
-tboxCorner.CornerRadius = UDim.new(0, 6)
-tboxCorner.Parent = targetBox
-
--- --- Target logic ---
+-- Target logic
 local function get_part(character, part_name)
     if not character then return nil end
     return character:FindFirstChild(part_name) or character:FindFirstChild("HumanoidRootPart")
@@ -370,24 +366,16 @@ local function find_target()
     return best_player, best_part, best_screen
 end
 
--- --- Aim execution ---
-local function aim_at(target_pos, target_player)
+-- Aim
+local function aim_at(target_pos)
     local cam_pos = Camera.CFrame.Position
     local dir = target_pos - cam_pos
 
-    local function apply_camera(alpha)
-        local target_cf = CFrame.lookAt(cam_pos, target_pos)
-        if alpha >= 1 then
-            Camera.CFrame = target_cf
-        else
-            Camera.CFrame = Camera.CFrame:Lerp(target_cf, alpha)
-        end
-    end
-
+    local target_cf = CFrame.lookAt(cam_pos, target_pos)
     if CONFIG.lock_mode == "hard" then
-        apply_camera(1)
+        Camera.CFrame = target_cf
     else
-        apply_camera(CONFIG.smooth)
+        Camera.CFrame = Camera.CFrame:Lerp(target_cf, math.clamp(CONFIG.smooth, 0.05, 1))
     end
 
     if CONFIG.turn_character then
@@ -399,7 +387,8 @@ local function aim_at(target_pos, target_player)
             local pitch = math.asin(math.clamp(dir.Unit.Y, -1, 1))
 
             if root then
-                root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0)
+                local cur = root.CFrame
+                root.CFrame = CFrame.new(cur.Position) * CFrame.Angles(0, yaw, 0)
             end
             if head and head:FindFirstChild("Neck") then
                 local neck = head.Neck
@@ -410,8 +399,8 @@ local function aim_at(target_pos, target_player)
     end
 end
 
--- --- Main loop ---
-RunService.RenderStepped:Connect(function()
+-- Render loop bound at priority 200 (beats Roblox camera controller at 200)
+RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value + 1, function()
     if not CONFIG.enabled or not CONFIG.aim_active then
         current_target = nil
         current_part = nil
@@ -424,7 +413,6 @@ RunService.RenderStepped:Connect(function()
         return
     end
 
-    -- Drop dead / invalid target, re-find
     if current_target then
         if not is_valid_target(current_target) then
             current_target = nil
@@ -460,9 +448,9 @@ RunService.RenderStepped:Connect(function()
             else
                 targetBox.Visible = false
             end
-            aim_at(part.Position, current_target)
+            aim_at(part.Position)
         end
-    end else
+    else
         targetBox.Visible = false
     end
 
@@ -473,7 +461,7 @@ RunService.RenderStepped:Connect(function()
     targetLine.Text = "target: " .. (current_target and current_target.Name or "none")
 end)
 
--- --- Hotkeys ---
+-- Hotkeys
 UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
     if input.KeyCode == CONFIG.aim_key then
@@ -492,4 +480,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Aimbot v4 loaded. LeftShift = toggle, F8 = GUI.")
+print("[olliE] Aimbot v5 loaded. LeftShift = toggle, F8 = GUI.")

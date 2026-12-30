@@ -1,4 +1,4 @@
--- olliE Roblox Aimbot v14 — mouse-delta aim, controls never flip, Christmas GUI
+-- olliE Roblox Aimbot v15 — LockCenter mouse aim, controls never flip, Christmas GUI
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -26,7 +26,7 @@ local current_part = nil
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aimbot_v14"
+gui.Name = "olliE_Aimbot_v15"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -114,7 +114,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -50, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "🎄  olliE // aimbot v14  🎄"
+title.Text = "🎄  olliE // aimbot v15  🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 16
@@ -415,6 +415,9 @@ end
 
 RunService.RenderStepped:Connect(function()
     if not CONFIG.enabled or not CONFIG.aim_active then
+        pcall(function()
+            UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+        end)
         current_target = nil
         current_part = nil
         targetBox.Visible = false
@@ -425,6 +428,12 @@ RunService.RenderStepped:Connect(function()
         targetLine.Text = "target: none"
         return
     end
+
+    -- Lock mouse center while aiming; Roblox's own camera handles orientation
+    -- so W/S/A/D always follow the new look direction.
+    pcall(function()
+        UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+    end)
 
     if current_target then
         if not is_valid_target(current_target) then
@@ -482,6 +491,9 @@ UserInputService.InputBegan:Connect(function(input, gp)
         if not CONFIG.aim_active then
             current_target = nil
             current_part = nil
+            pcall(function()
+                UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+            end)
         end
         print("[olliE] Aim:", CONFIG.aim_active and "ON" or "OFF")
     elseif input.KeyCode == CONFIG.gui_key then
@@ -495,4 +507,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Aimbot v14 loaded. V = aim, Tab = GUI.")
+print("[olliE] Aimbot v15 loaded. V = aim, Tab = GUI.")

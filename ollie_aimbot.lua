@@ -1,4 +1,4 @@
--- olliE Roblox Aimbot v12 — Christmas GUI, camera-only aim, V aim, Tab GUI
+-- olliE Roblox Aimbot v13 — Christmas GUI, real camera lock, V aim, Tab GUI
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -28,7 +28,7 @@ local saved_camera_type = nil
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aimbot_v12"
+gui.Name = "olliE_Aimbot_v13"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -47,9 +47,9 @@ local fovCorner = Instance.new("UICorner")
 fovCorner.CornerRadius = UDim.new(1, 0)
 fovCorner.Parent = fovCircle
 local fovStroke = Instance.new("UIStroke")
-fovStroke.Color = Color3.fromRGB(255, 70, 70)
-fovStroke.Thickness = 1.5
-fovStroke.Transparency = 0.3
+fovStroke.Color = Color3.fromRGB(200, 35, 45)
+fovStroke.Thickness = 2
+fovStroke.Transparency = 0.25
 fovStroke.Parent = fovCircle
 
 -- Target box
@@ -88,7 +88,6 @@ mainStroke.Thickness = 2
 mainStroke.Transparency = 0.1
 mainStroke.Parent = main
 
--- Snow gradient background
 local bgGradient = Instance.new("UIGradient")
 bgGradient.Color = ColorSequence.new{
     ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
@@ -98,7 +97,6 @@ bgGradient.Color = ColorSequence.new{
 bgGradient.Rotation = 90
 bgGradient.Parent = main
 
--- Candy cane top bar (stripes)
 local topBar = Instance.new("Frame")
 topBar.Size = UDim2.new(1, 0, 0, 8)
 topBar.Position = UDim2.new(0, 0, 0, 0)
@@ -109,7 +107,6 @@ local topCorner = Instance.new("UICorner")
 topCorner.CornerRadius = UDim.new(0, 8)
 topCorner.Parent = topBar
 
--- White stripes on top bar
 for i = 1, 5 do
     local stripe = Instance.new("Frame")
     stripe.Size = UDim2.new(0, 16, 1, 0)
@@ -119,19 +116,17 @@ for i = 1, 5 do
     stripe.Parent = topBar
 end
 
--- Title with holly
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -50, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "🎄  olliE // aimbot  🎄"
+title.Text = "🎄  olliE // aimbot v13  🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
-title.TextSize = 17
+title.TextSize = 16
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = main
 
--- Status dot
 local dot = Instance.new("Frame")
 dot.Size = UDim2.new(0, 12, 0, 12)
 dot.Position = UDim2.new(1, -28, 0, 26)
@@ -174,7 +169,6 @@ local function divider(y)
 end
 divider(100)
 
--- Slider builder — red-gold
 local function make_slider(label, y, min, max, default, is_float, callback)
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(0.5, 0, 0, 16)
@@ -275,7 +269,6 @@ make_slider("RANGE", 204, 20, 1000, CONFIG.max_dist, false, function(v)
     CONFIG.max_dist = v
 end)
 
--- Toggle builder — festive
 local function make_toggle(label, y, default_on, callback)
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, -70, 0, 26)
@@ -326,7 +319,6 @@ end
 make_toggle("TEAM CHECK", 250, CONFIG.team_check, function(v) CONFIG.team_check = v end)
 make_toggle("HARD LOCK", 280, true, function(v) CONFIG.lock_mode = v and "hard" or "smooth" end)
 
--- Footer
 local footer = Instance.new("TextLabel")
 footer.Size = UDim2.new(1, -36, 0, 24)
 footer.Position = UDim2.new(0, 18, 0, 320)
@@ -338,7 +330,6 @@ footer.TextSize = 11
 footer.TextXAlignment = Enum.TextXAlignment.Center
 footer.Parent = main
 
--- Snowflake accents in corners
 local snow1 = Instance.new("TextLabel")
 snow1.Size = UDim2.new(0, 20, 0, 20)
 snow1.Position = UDim2.new(1, -34, 1, -34)
@@ -349,17 +340,6 @@ snow1.TextSize = 18
 snow1.Font = Enum.Font.Gotham
 snow1.Parent = main
 
-local snow2 = Instance.new("TextLabel")
-snow2.Size = UDim2.new(0, 16, 0, 16)
-snow2.Position = UDim2.new(1, -22, 1, -22)
-snow2.BackgroundTransparency = 1
-snow2.Text = "❄"
-snow2.TextColor3 = Color3.fromRGB(180, 210, 255)
-snow2.TextSize = 12
-snow2.Font = Enum.Font.Gotham
-snow2.Parent = main
-
--- Open button
 local openBtn = Instance.new("TextButton")
 openBtn.Size = UDim2.new(0, 130, 0, 34)
 openBtn.Position = UDim2.new(0, 20, 0, 20)
@@ -545,4 +525,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Aimbot v12 loaded. V = aim, Tab = GUI.")
+print("[olliE] Aimbot v13 loaded. V = aim, Tab = GUI.")

@@ -1,4 +1,4 @@
--- olliE Roblox Aimbot v11 — camera-only aim, no control flip, Tab GUI, V aim
+-- olliE Roblox Aimbot v12 — Christmas GUI, camera-only aim, V aim, Tab GUI
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -28,13 +28,14 @@ local saved_camera_type = nil
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aimbot_v11"
+gui.Name = "olliE_Aimbot_v12"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.DisplayOrder = 999
 gui.Parent = gui_parent
 
+-- FOV circle
 local fovCircle = Instance.new("Frame")
 fovCircle.Size = UDim2.new(0, CONFIG.fov * 2, 0, CONFIG.fov * 2)
 fovCircle.Position = UDim2.new(0.5, -CONFIG.fov, 0.5, -CONFIG.fov)
@@ -46,11 +47,12 @@ local fovCorner = Instance.new("UICorner")
 fovCorner.CornerRadius = UDim.new(1, 0)
 fovCorner.Parent = fovCircle
 local fovStroke = Instance.new("UIStroke")
-fovStroke.Color = Color3.fromRGB(0, 255, 160)
+fovStroke.Color = Color3.fromRGB(255, 70, 70)
 fovStroke.Thickness = 1.5
-fovStroke.Transparency = 0.35
+fovStroke.Transparency = 0.3
 fovStroke.Parent = fovCircle
 
+-- Target box
 local targetBox = Instance.new("Frame")
 targetBox.Size = UDim2.new(0, 40, 0, 40)
 targetBox.BackgroundTransparency = 1
@@ -58,53 +60,81 @@ targetBox.BorderSizePixel = 0
 targetBox.Visible = false
 targetBox.Parent = gui
 local tboxStroke = Instance.new("UIStroke")
-tboxStroke.Color = Color3.fromRGB(255, 70, 70)
+tboxStroke.Color = Color3.fromRGB(255, 255, 255)
 tboxStroke.Thickness = 2
 tboxStroke.Parent = targetBox
+local tboxCorner = Instance.new("UICorner")
+tboxCorner.CornerRadius = UDim.new(0, 5)
+tboxCorner.Parent = targetBox
 
+-- Main panel
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 280, 0, 340)
-main.Position = UDim2.new(0.5, -140, 0.5, -170)
-main.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
-main.BackgroundTransparency = 0.05
+main.Size = UDim2.new(0, 290, 0, 370)
+main.Position = UDim2.new(0.5, -145, 0.5, -185)
+main.BackgroundColor3 = Color3.fromRGB(250, 250, 252)
+main.BackgroundTransparency = 0.04
 main.BorderSizePixel = 0
 main.Active = true
 main.Draggable = true
 main.Parent = gui
 
 local mainCorner = Instance.new("UICorner")
-mainCorner.CornerRadius = UDim.new(0, 14)
+mainCorner.CornerRadius = UDim.new(0, 16)
 mainCorner.Parent = main
 
 local mainStroke = Instance.new("UIStroke")
-mainStroke.Color = Color3.fromRGB(0, 255, 160)
-mainStroke.Thickness = 1.5
-mainStroke.Transparency = 0.2
+mainStroke.Color = Color3.fromRGB(200, 35, 45)
+mainStroke.Thickness = 2
+mainStroke.Transparency = 0.1
 mainStroke.Parent = main
 
+-- Snow gradient background
+local bgGradient = Instance.new("UIGradient")
+bgGradient.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(245, 248, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(230, 240, 255)),
+}
+bgGradient.Rotation = 90
+bgGradient.Parent = main
+
+-- Candy cane top bar (stripes)
 local topBar = Instance.new("Frame")
-topBar.Size = UDim2.new(1, 0, 0, 4)
-topBar.BackgroundColor3 = Color3.fromRGB(0, 255, 160)
+topBar.Size = UDim2.new(1, 0, 0, 8)
+topBar.Position = UDim2.new(0, 0, 0, 0)
+topBar.BackgroundColor3 = Color3.fromRGB(200, 35, 45)
 topBar.BorderSizePixel = 0
 topBar.Parent = main
 local topCorner = Instance.new("UICorner")
-topCorner.CornerRadius = UDim.new(1, 0)
+topCorner.CornerRadius = UDim.new(0, 8)
 topCorner.Parent = topBar
 
+-- White stripes on top bar
+for i = 1, 5 do
+    local stripe = Instance.new("Frame")
+    stripe.Size = UDim2.new(0, 16, 1, 0)
+    stripe.Position = UDim2.new(0, i * 48 - 20, 0, 0)
+    stripe.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    stripe.BorderSizePixel = 0
+    stripe.Parent = topBar
+end
+
+-- Title with holly
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -50, 0, 38)
-title.Position = UDim2.new(0, 18, 0, 10)
+title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "olliE  //  aimbot v11"
-title.TextColor3 = Color3.fromRGB(240, 240, 255)
+title.Text = "🎄  olliE // aimbot  🎄"
+title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 17
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = main
 
+-- Status dot
 local dot = Instance.new("Frame")
-dot.Size = UDim2.new(0, 10, 0, 10)
-dot.Position = UDim2.new(1, -26, 0, 24)
+dot.Size = UDim2.new(0, 12, 0, 12)
+dot.Position = UDim2.new(1, -28, 0, 26)
 dot.BackgroundColor3 = Color3.fromRGB(255, 80, 80)
 dot.BorderSizePixel = 0
 dot.Parent = main
@@ -114,10 +144,10 @@ dotCorner.Parent = dot
 
 local status = Instance.new("TextLabel")
 status.Size = UDim2.new(1, -36, 0, 20)
-status.Position = UDim2.new(0, 18, 0, 50)
+status.Position = UDim2.new(0, 18, 0, 56)
 status.BackgroundTransparency = 1
 status.Text = "IDLE"
-status.TextColor3 = Color3.fromRGB(180, 180, 195)
+status.TextColor3 = Color3.fromRGB(120, 130, 150)
 status.Font = Enum.Font.Gotham
 status.TextSize = 12
 status.TextXAlignment = Enum.TextXAlignment.Left
@@ -125,10 +155,10 @@ status.Parent = main
 
 local targetLine = Instance.new("TextLabel")
 targetLine.Size = UDim2.new(1, -36, 0, 18)
-targetLine.Position = UDim2.new(0, 18, 0, 68)
+targetLine.Position = UDim2.new(0, 18, 0, 74)
 targetLine.BackgroundTransparency = 1
 targetLine.Text = "target: none"
-targetLine.TextColor3 = Color3.fromRGB(120, 120, 140)
+targetLine.TextColor3 = Color3.fromRGB(140, 140, 160)
 targetLine.Font = Enum.Font.Gotham
 targetLine.TextSize = 12
 targetLine.TextXAlignment = Enum.TextXAlignment.Left
@@ -138,20 +168,21 @@ local function divider(y)
     local d = Instance.new("Frame")
     d.Size = UDim2.new(1, -36, 0, 1)
     d.Position = UDim2.new(0, 18, 0, y)
-    d.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+    d.BackgroundColor3 = Color3.fromRGB(220, 190, 190)
     d.BorderSizePixel = 0
     d.Parent = main
 end
-divider(94)
+divider(100)
 
+-- Slider builder — red-gold
 local function make_slider(label, y, min, max, default, is_float, callback)
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(0.5, 0, 0, 16)
     lbl.Position = UDim2.new(0, 18, 0, y)
     lbl.BackgroundTransparency = 1
     lbl.Text = label
-    lbl.TextColor3 = Color3.fromRGB(190, 190, 205)
-    lbl.Font = Enum.Font.Gotham
+    lbl.TextColor3 = Color3.fromRGB(120, 30, 40)
+    lbl.Font = Enum.Font.GothamBold
     lbl.TextSize = 12
     lbl.TextXAlignment = Enum.TextXAlignment.Left
     lbl.Parent = main
@@ -161,16 +192,16 @@ local function make_slider(label, y, min, max, default, is_float, callback)
     val.Position = UDim2.new(0.5, 0, 0, y)
     val.BackgroundTransparency = 1
     val.Text = tostring(default)
-    val.TextColor3 = Color3.fromRGB(0, 255, 160)
+    val.TextColor3 = Color3.fromRGB(0, 140, 70)
     val.Font = Enum.Font.GothamBold
     val.TextSize = 12
     val.TextXAlignment = Enum.TextXAlignment.Right
     val.Parent = main
 
     local bar = Instance.new("Frame")
-    bar.Size = UDim2.new(1, -36, 0, 6)
+    bar.Size = UDim2.new(1, -36, 0, 8)
     bar.Position = UDim2.new(0, 18, 0, y + 20)
-    bar.BackgroundColor3 = Color3.fromRGB(42, 42, 56)
+    bar.BackgroundColor3 = Color3.fromRGB(230, 225, 230)
     bar.BorderSizePixel = 0
     bar.Parent = main
     local bc = Instance.new("UICorner")
@@ -179,12 +210,19 @@ local function make_slider(label, y, min, max, default, is_float, callback)
 
     local fill = Instance.new("Frame")
     fill.Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
-    fill.BackgroundColor3 = Color3.fromRGB(0, 255, 160)
+    fill.BackgroundColor3 = Color3.fromRGB(210, 40, 50)
     fill.BorderSizePixel = 0
     fill.Parent = bar
     local fc = Instance.new("UICorner")
     fc.CornerRadius = UDim.new(1, 0)
     fc.Parent = fill
+
+    local fillGrad = Instance.new("UIGradient")
+    fillGrad.Color = ColorSequence.new{
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(220, 40, 50)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(240, 180, 40)),
+    }
+    fillGrad.Parent = fill
 
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(1, 0, 0, 26)
@@ -225,34 +263,35 @@ local function make_slider(label, y, min, max, default, is_float, callback)
     end)
 end
 
-make_slider("FOV", 104, 40, 600, CONFIG.fov, false, function(v)
+make_slider("FOV", 112, 40, 600, CONFIG.fov, false, function(v)
     CONFIG.fov = v
     fovCircle.Size = UDim2.new(0, v * 2, 0, v * 2)
     fovCircle.Position = UDim2.new(0.5, -v, 0.5, -v)
 end)
-make_slider("SMOOTH", 150, 0.05, 1.0, CONFIG.smooth, true, function(v)
+make_slider("SMOOTH", 158, 0.05, 1.0, CONFIG.smooth, true, function(v)
     CONFIG.smooth = v
 end)
-make_slider("RANGE", 196, 20, 1000, CONFIG.max_dist, false, function(v)
+make_slider("RANGE", 204, 20, 1000, CONFIG.max_dist, false, function(v)
     CONFIG.max_dist = v
 end)
 
+-- Toggle builder — festive
 local function make_toggle(label, y, default_on, callback)
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, -70, 0, 26)
     lbl.Position = UDim2.new(0, 18, 0, y)
     lbl.BackgroundTransparency = 1
     lbl.Text = label
-    lbl.TextColor3 = Color3.fromRGB(200, 200, 215)
-    lbl.Font = Enum.Font.Gotham
+    lbl.TextColor3 = Color3.fromRGB(120, 30, 40)
+    lbl.Font = Enum.Font.GothamBold
     lbl.TextSize = 12
     lbl.TextXAlignment = Enum.TextXAlignment.Left
     lbl.Parent = main
 
     local sw = Instance.new("Frame")
-    sw.Size = UDim2.new(0, 40, 0, 20)
-    sw.Position = UDim2.new(1, -58, 0, y + 3)
-    sw.BackgroundColor3 = default_on and Color3.fromRGB(0, 200, 130) or Color3.fromRGB(55, 55, 70)
+    sw.Size = UDim2.new(0, 44, 0, 22)
+    sw.Position = UDim2.new(1, -62, 0, y + 3)
+    sw.BackgroundColor3 = default_on and Color3.fromRGB(0, 160, 80) or Color3.fromRGB(210, 200, 200)
     sw.BorderSizePixel = 0
     sw.Parent = main
     local swc = Instance.new("UICorner")
@@ -260,8 +299,8 @@ local function make_toggle(label, y, default_on, callback)
     swc.Parent = sw
 
     local knob = Instance.new("Frame")
-    knob.Size = UDim2.new(0, 14, 0, 14)
-    knob.Position = default_on and UDim2.new(1, -16, 0, 3) or UDim2.new(0, 3, 0, 3)
+    knob.Size = UDim2.new(0, 16, 0, 16)
+    knob.Position = default_on and UDim2.new(1, -18, 0, 3) or UDim2.new(0, 2, 0, 3)
     knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     knob.BorderSizePixel = 0
     knob.Parent = sw
@@ -278,43 +317,66 @@ local function make_toggle(label, y, default_on, callback)
     local state = default_on
     btn.MouseButton1Click:Connect(function()
         state = not state
-        sw.BackgroundColor3 = state and Color3.fromRGB(0, 200, 130) or Color3.fromRGB(55, 55, 70)
-        knob.Position = state and UDim2.new(1, -16, 0, 3) or UDim2.new(0, 3, 0, 3)
+        sw.BackgroundColor3 = state and Color3.fromRGB(0, 160, 80) or Color3.fromRGB(210, 200, 200)
+        knob.Position = state and UDim2.new(1, -18, 0, 3) or UDim2.new(0, 2, 0, 3)
         callback(state)
     end)
 end
 
-make_toggle("TEAM CHECK", 240, CONFIG.team_check, function(v) CONFIG.team_check = v end)
-make_toggle("HARD LOCK", 268, true, function(v) CONFIG.lock_mode = v and "hard" or "smooth" end)
+make_toggle("TEAM CHECK", 250, CONFIG.team_check, function(v) CONFIG.team_check = v end)
+make_toggle("HARD LOCK", 280, true, function(v) CONFIG.lock_mode = v and "hard" or "smooth" end)
 
+-- Footer
 local footer = Instance.new("TextLabel")
-footer.Size = UDim2.new(1, -36, 0, 20)
-footer.Position = UDim2.new(0, 18, 0, 308)
+footer.Size = UDim2.new(1, -36, 0, 24)
+footer.Position = UDim2.new(0, 18, 0, 320)
 footer.BackgroundTransparency = 1
-footer.Text = "V  aim  |  TAB  gui"
-footer.TextColor3 = Color3.fromRGB(110, 110, 130)
+footer.Text = "❄  V  aim  |  TAB  gui  ❄"
+footer.TextColor3 = Color3.fromRGB(160, 140, 160)
 footer.Font = Enum.Font.Gotham
 footer.TextSize = 11
-footer.TextXAlignment = Enum.TextXAlignment.Left
+footer.TextXAlignment = Enum.TextXAlignment.Center
 footer.Parent = main
 
+-- Snowflake accents in corners
+local snow1 = Instance.new("TextLabel")
+snow1.Size = UDim2.new(0, 20, 0, 20)
+snow1.Position = UDim2.new(1, -34, 1, -34)
+snow1.BackgroundTransparency = 1
+snow1.Text = "❄"
+snow1.TextColor3 = Color3.fromRGB(180, 210, 255)
+snow1.TextSize = 18
+snow1.Font = Enum.Font.Gotham
+snow1.Parent = main
+
+local snow2 = Instance.new("TextLabel")
+snow2.Size = UDim2.new(0, 16, 0, 16)
+snow2.Position = UDim2.new(1, -22, 1, -22)
+snow2.BackgroundTransparency = 1
+snow2.Text = "❄"
+snow2.TextColor3 = Color3.fromRGB(180, 210, 255)
+snow2.TextSize = 12
+snow2.Font = Enum.Font.Gotham
+snow2.Parent = main
+
+-- Open button
 local openBtn = Instance.new("TextButton")
-openBtn.Size = UDim2.new(0, 90, 0, 30)
+openBtn.Size = UDim2.new(0, 130, 0, 34)
 openBtn.Position = UDim2.new(0, 20, 0, 20)
-openBtn.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
-openBtn.Text = "OPEN GUI [TAB]"
-openBtn.TextColor3 = Color3.fromRGB(0, 255, 160)
+openBtn.BackgroundColor3 = Color3.fromRGB(250, 250, 252)
+openBtn.Text = "🎄 OPEN GUI [TAB]"
+openBtn.TextColor3 = Color3.fromRGB(180, 25, 35)
 openBtn.Font = Enum.Font.GothamBold
-openBtn.TextSize = 11
+openBtn.TextSize = 12
 openBtn.BorderSizePixel = 0
 openBtn.Visible = false
 openBtn.Parent = gui
 local openCorner = Instance.new("UICorner")
-openCorner.CornerRadius = UDim.new(0, 8)
+openCorner.CornerRadius = UDim.new(0, 10)
 openCorner.Parent = openBtn
 local openStroke = Instance.new("UIStroke")
-openStroke.Color = Color3.fromRGB(0, 255, 160)
-openStroke.Thickness = 1.2
+openStroke.Color = Color3.fromRGB(200, 35, 45)
+openStroke.Thickness = 1.5
 openStroke.Parent = openBtn
 
 local function set_gui_visible(v)
@@ -406,7 +468,7 @@ RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value
         fovCircle.Visible = false
         dot.BackgroundColor3 = Color3.fromRGB(255, 80, 80)
         status.Text = "IDLE"
-        status.TextColor3 = Color3.fromRGB(180, 180, 195)
+        status.TextColor3 = Color3.fromRGB(120, 130, 150)
         targetLine.Text = "target: none"
         return
     end
@@ -456,9 +518,9 @@ RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value
     end
 
     fovCircle.Visible = true
-    dot.BackgroundColor3 = Color3.fromRGB(0, 255, 160)
+    dot.BackgroundColor3 = Color3.fromRGB(0, 180, 90)
     status.Text = "LOCKED"
-    status.TextColor3 = Color3.fromRGB(0, 255, 160)
+    status.TextColor3 = Color3.fromRGB(0, 140, 70)
     targetLine.Text = "target: " .. (current_target and current_target.Name or "none")
 end)
 
@@ -483,4 +545,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Aimbot v11 loaded. V = aim, Tab = GUI.")
+print("[olliE] Aimbot v12 loaded. V = aim, Tab = GUI.")

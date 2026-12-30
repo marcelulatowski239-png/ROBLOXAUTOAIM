@@ -1,4 +1,4 @@
--- olliE Roblox Aimbot v15 — LockCenter mouse aim, controls never flip, Christmas GUI
+-- olliE Roblox Aimbot v17 — camera + body yaw synced, controls never flip, Christmas GUI
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -10,8 +10,8 @@ local Camera = Workspace.CurrentCamera
 local CONFIG = {
     enabled = true,
     aim_active = false,
-    fov = 220,
-    smooth = 0.35,
+    fov = 180,
+    smooth = 0.3,
     min_dist = 3,
     max_dist = 600,
     part = "Head",
@@ -22,11 +22,12 @@ local CONFIG = {
 
 local current_target = nil
 local current_part = nil
+local saved_camera_type = nil
 
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aimbot_v15"
+gui.Name = "olliE_Aimbot_v17"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -114,7 +115,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -50, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "🎄  olliE // aimbot v15  🎄"
+title.Text = "🎄  olliE // aimbot v17  🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 16
@@ -370,6 +371,7 @@ end
 
 local function find_target()
     local cam_pos = Camera.CFrame.Position
+    local cam_look = Camera.CFrame.LookVector
     local screen_center = Camera.ViewportSize / 2
     local best_player, best_part, best_screen = nil, nil, nil
     local best_dist = CONFIG.fov
@@ -379,8 +381,10 @@ local function find_target()
         local part = get_part(player.Character, CONFIG.part)
         if not part then continue end
         local world_pos = part.Position
-        local stud_dist = (world_pos - cam_pos).Magnitude
+        local to_target = world_pos - cam_pos
+        local stud_dist = to_target.Magnitude
         if stud_dist < CONFIG.min_dist or stud_dist > CONFIG.max_dist then continue end
+        if cam_look:Dot(to_target.Unit) < 0.1 then continue end
         local screen_pos, on_screen = Camera:WorldToViewportPoint(world_pos)
         if not on_screen then continue end
         local dx = screen_pos.X - screen_center.X
@@ -396,28 +400,61 @@ local function find_target()
     return best_player, best_part, best_screen
 end
 
-local function aim_with_mouse(target_pos)
-    local screen_pos, on_screen = Camera:WorldToViewportPoint(target_pos)
-    if not on_screen then return end
-    local center = Camera.ViewportSize / 2
-    local dx = screen_pos.X - center.X
-    local dy = screen_pos.Y - center.Y
-
-    if math.abs(dx) < 1 and math.abs(dy) < 1 then return end
-
-    local move_x = dx * CONFIG.smooth
-    local move_y = dy * CONFIG.smooth
-
-    pcall(function()
-        mousemoverel(move_x, move_y)
-    end)
+local function set_scriptable(on)
+    if on then
+        if Camera.CameraType ~= Enum.CameraType.Scriptable then
+            saved_camera_type = Camera.CameraType
+            Camera.CameraType = Enum.CameraType.Scriptable
+        end
+    else
+        if saved_camera_type and Camera.CameraType == Enum.CameraType.Scriptable then
+            Camera.CameraType = saved_camera_type
+        end
+        saved_camera_type = nil
+    end
 end
 
-RunService.RenderStepped:Connect(function()
+local function aim_at(target_pos)
+    local cam_pos = Camera.CFrame.Position
+    local dir = target_pos - cam_pos
+
+    local target_cf = CFrame.lookAt(cam_pos, target_pos)
+    if CONFIG.smooth >= 1 then
+        Camera.CFrame = target_cf
+    else
+        Camera.CFrame = Camera.CFrame:Lerp(target_cf, CONFIG.smooth)
+    end
+
+    -- Sync character yaw to camera yaw so W/S always follows where you look
+    local char = LocalPlayer.Character
+    if char then
+        local root = char:FindFirstChild("HumanoidRootPart")
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if root then
+            local _, cam_yaw, _ = Camera.CFrame:ToOrientation()
+            local cur = root.CFrame
+            root.CFrame = CFrame.new(cur.Position) * CFrame.Angles(0, cam_yaw, 0)
+            if hum then
+                hum.AutoRotate = false
+            end
+        end
+    end
+end
+
+local function restore_character()
+    local char = LocalPlayer.Character
+    if char then
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum.AutoRotate = true
+        end
+    end
+end
+
+RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value + 1, function()
     if not CONFIG.enabled or not CONFIG.aim_active then
-        pcall(function()
-            UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-        end)
+        set_scriptable(false)
+        restore_character()
         current_target = nil
         current_part = nil
         targetBox.Visible = false
@@ -429,11 +466,7 @@ RunService.RenderStepped:Connect(function()
         return
     end
 
-    -- Lock mouse center while aiming; Roblox's own camera handles orientation
-    -- so W/S/A/D always follow the new look direction.
-    pcall(function()
-        UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-    end)
+    set_scriptable(true)
 
     if current_target then
         if not is_valid_target(current_target) then
@@ -471,7 +504,7 @@ RunService.RenderStepped:Connect(function()
             else
                 targetBox.Visible = false
             end
-            aim_with_mouse(part.Position)
+            aim_at(part.Position)
         end
     else
         targetBox.Visible = false
@@ -491,9 +524,8 @@ UserInputService.InputBegan:Connect(function(input, gp)
         if not CONFIG.aim_active then
             current_target = nil
             current_part = nil
-            pcall(function()
-                UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-            end)
+            set_scriptable(false)
+            restore_character()
         end
         print("[olliE] Aim:", CONFIG.aim_active and "ON" or "OFF")
     elseif input.KeyCode == CONFIG.gui_key then
@@ -507,4 +539,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Aimbot v15 loaded. V = aim, Tab = GUI.")
+print("[olliE] Aimbot v17 loaded. V = aim, Tab = GUI.")

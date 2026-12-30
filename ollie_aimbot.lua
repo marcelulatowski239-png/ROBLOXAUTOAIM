@@ -1,4 +1,4 @@
--- olliE Roblox Aimbot v7 — mouse-move aim, V toggle, RightShift GUI, auto-switch
+-- olliE Roblox Aimbot v8 — centered GUI, RightShift toggle, locked camera aim
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -16,7 +16,8 @@ local CONFIG = {
     max_dist = 600,
     part = "Head",
     team_check = true,
-    turn_character = false,
+    lock_mode = "hard",
+    turn_character = true,
     aim_key = Enum.KeyCode.V,
     gui_key = Enum.KeyCode.RightShift,
 }
@@ -27,13 +28,14 @@ local current_part = nil
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aimbot_v7"
+gui.Name = "olliE_Aimbot_v8"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.DisplayOrder = 999
 gui.Parent = gui_parent
 
+-- FOV circle
 local fovCircle = Instance.new("Frame")
 fovCircle.Size = UDim2.new(0, CONFIG.fov * 2, 0, CONFIG.fov * 2)
 fovCircle.Position = UDim2.new(0.5, -CONFIG.fov, 0.5, -CONFIG.fov)
@@ -50,6 +52,7 @@ fovStroke.Thickness = 1.5
 fovStroke.Transparency = 0.35
 fovStroke.Parent = fovCircle
 
+-- Target box
 local targetBox = Instance.new("Frame")
 targetBox.Size = UDim2.new(0, 40, 0, 40)
 targetBox.BackgroundTransparency = 1
@@ -61,9 +64,10 @@ tboxStroke.Color = Color3.fromRGB(255, 70, 70)
 tboxStroke.Thickness = 2
 tboxStroke.Parent = targetBox
 
+-- Main panel centered
 local main = Instance.new("Frame")
 main.Size = UDim2.new(0, 280, 0, 380)
-main.Position = UDim2.new(0, 40, 0, 100)
+main.Position = UDim2.new(0.5, -140, 0.5, -190)
 main.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
 main.BackgroundTransparency = 0.05
 main.BorderSizePixel = 0
@@ -94,7 +98,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -50, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 10)
 title.BackgroundTransparency = 1
-title.Text = "olliE  //  aimbot v7"
+title.Text = "olliE  //  aimbot v8"
 title.TextColor3 = Color3.fromRGB(240, 240, 255)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 17
@@ -298,6 +302,35 @@ footer.TextSize = 11
 footer.TextXAlignment = Enum.TextXAlignment.Left
 footer.Parent = main
 
+-- Small floating OPEN button when GUI hidden
+local openBtn = Instance.new("TextButton")
+openBtn.Size = UDim2.new(0, 90, 0, 30)
+openBtn.Position = UDim2.new(0, 20, 0, 20)
+openBtn.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
+openBtn.Text = "OPEN GUI"
+openBtn.TextColor3 = Color3.fromRGB(0, 255, 160)
+openBtn.Font = Enum.Font.GothamBold
+openBtn.TextSize = 12
+openBtn.BorderSizePixel = 0
+openBtn.Visible = false
+openBtn.Parent = gui
+local openCorner = Instance.new("UICorner")
+openCorner.CornerRadius = UDim.new(0, 8)
+openCorner.Parent = openBtn
+local openStroke = Instance.new("UIStroke")
+openStroke.Color = Color3.fromRGB(0, 255, 160)
+openStroke.Thickness = 1.2
+openStroke.Parent = openBtn
+
+local function set_gui_visible(v)
+    main.Visible = v
+    openBtn.Visible = not v
+end
+
+openBtn.MouseButton1Click:Connect(function()
+    set_gui_visible(true)
+end)
+
 local function get_part(character, part_name)
     if not character then return nil end
     return character:FindFirstChild(part_name) or character:FindFirstChild("HumanoidRootPart")
@@ -344,23 +377,42 @@ local function find_target()
 end
 
 local function aim_at(target_pos)
-    local screen_pos, on_screen = Camera:WorldToViewportPoint(target_pos)
-    if not on_screen then return end
-    local center = Camera.ViewportSize / 2
-    local dx = screen_pos.X - center.X
-    local dy = screen_pos.Y - center.Y
+    local cam_pos = Camera.CFrame.Position
+    local dir = target_pos - cam_pos
 
-    if math.abs(dx) < 1 and math.abs(dy) < 1 then return end
-
-    local move_x = dx * CONFIG.smooth
-    local move_y = dy * CONFIG.smooth
-
+    -- Force mouse locked center so Roblox camera doesn't snap away
     pcall(function()
-        mousemoverel(move_x, move_y)
+        UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
     end)
+
+    local target_cf = CFrame.lookAt(cam_pos, target_pos)
+    if CONFIG.lock_mode == "hard" then
+        Camera.CFrame = target_cf
+    else
+        Camera.CFrame = Camera.CFrame:Lerp(target_cf, math.clamp(CONFIG.smooth, 0.05, 1))
+    end
+
+    if CONFIG.turn_character then
+        local char = LocalPlayer.Character
+        if char then
+            local root = char:FindFirstChild("HumanoidRootPart")
+            local head = char:FindFirstChild("Head")
+            local yaw = math.atan2(-dir.X, -dir.Z)
+            local pitch = math.asin(math.clamp(dir.Unit.Y, -1, 1))
+            if root then
+                local cur = root.CFrame
+                root.CFrame = CFrame.new(cur.Position) * CFrame.Angles(0, yaw, 0)
+            end
+            if head and head:FindFirstChild("Neck") then
+                local neck = head.Neck
+                local base = CFrame.new(0, 0.8, 0)
+                neck.C0 = base * CFrame.Angles(pitch, 0, 0)
+            end
+        end
+    end
 end
 
-RunService.RenderStepped:Connect(function()
+RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value + 1, function()
     if not CONFIG.enabled or not CONFIG.aim_active then
         current_target = nil
         current_part = nil
@@ -391,6 +443,7 @@ RunService.RenderStepped:Connect(function()
         if p then
             current_target = p
             current_part = part
+            print("[olliE] Locked onto:", p.Name)
         end
     end
 
@@ -431,8 +484,9 @@ UserInputService.InputBegan:Connect(function(input, gp)
         end
         print("[olliE] Aim:", CONFIG.aim_active and "ON" or "OFF")
     elseif input.KeyCode == CONFIG.gui_key then
-        gui.Enabled = not gui.Enabled
-        print("[olliE] GUI:", gui.Enabled and "ON" or "OFF")
+        local new_state = not main.Visible
+        set_gui_visible(new_state)
+        print("[olliE] GUI:", new_state and "ON" or "OFF")
     end
 end)
 
@@ -440,4 +494,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Aimbot v7 loaded. V = toggle aim, RightShift = GUI.")
+print("[olliE] Aimbot v8 loaded. V = toggle aim, RightShift = GUI.")

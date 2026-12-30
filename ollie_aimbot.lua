@@ -1,4 +1,4 @@
--- olliE Roblox Aimbot v13 — Christmas GUI, real camera lock, V aim, Tab GUI
+-- olliE Roblox Aimbot v14 — mouse-delta aim, controls never flip, Christmas GUI
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -16,26 +16,23 @@ local CONFIG = {
     max_dist = 600,
     part = "Head",
     team_check = true,
-    lock_mode = "hard",
     aim_key = Enum.KeyCode.V,
     gui_key = Enum.KeyCode.Tab,
 }
 
 local current_target = nil
 local current_part = nil
-local saved_camera_type = nil
 
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aimbot_v13"
+gui.Name = "olliE_Aimbot_v14"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.DisplayOrder = 999
 gui.Parent = gui_parent
 
--- FOV circle
 local fovCircle = Instance.new("Frame")
 fovCircle.Size = UDim2.new(0, CONFIG.fov * 2, 0, CONFIG.fov * 2)
 fovCircle.Position = UDim2.new(0.5, -CONFIG.fov, 0.5, -CONFIG.fov)
@@ -52,7 +49,6 @@ fovStroke.Thickness = 2
 fovStroke.Transparency = 0.25
 fovStroke.Parent = fovCircle
 
--- Target box
 local targetBox = Instance.new("Frame")
 targetBox.Size = UDim2.new(0, 40, 0, 40)
 targetBox.BackgroundTransparency = 1
@@ -67,7 +63,6 @@ local tboxCorner = Instance.new("UICorner")
 tboxCorner.CornerRadius = UDim.new(0, 5)
 tboxCorner.Parent = targetBox
 
--- Main panel
 local main = Instance.new("Frame")
 main.Size = UDim2.new(0, 290, 0, 370)
 main.Position = UDim2.new(0.5, -145, 0.5, -185)
@@ -99,7 +94,6 @@ bgGradient.Parent = main
 
 local topBar = Instance.new("Frame")
 topBar.Size = UDim2.new(1, 0, 0, 8)
-topBar.Position = UDim2.new(0, 0, 0, 0)
 topBar.BackgroundColor3 = Color3.fromRGB(200, 35, 45)
 topBar.BorderSizePixel = 0
 topBar.Parent = main
@@ -120,7 +114,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -50, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "🎄  olliE // aimbot v13  🎄"
+title.Text = "🎄  olliE // aimbot v14  🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 16
@@ -317,7 +311,6 @@ local function make_toggle(label, y, default_on, callback)
 end
 
 make_toggle("TEAM CHECK", 250, CONFIG.team_check, function(v) CONFIG.team_check = v end)
-make_toggle("HARD LOCK", 280, true, function(v) CONFIG.lock_mode = v and "hard" or "smooth" end)
 
 local footer = Instance.new("TextLabel")
 footer.Size = UDim2.new(1, -36, 0, 24)
@@ -329,16 +322,6 @@ footer.Font = Enum.Font.Gotham
 footer.TextSize = 11
 footer.TextXAlignment = Enum.TextXAlignment.Center
 footer.Parent = main
-
-local snow1 = Instance.new("TextLabel")
-snow1.Size = UDim2.new(0, 20, 0, 20)
-snow1.Position = UDim2.new(1, -34, 1, -34)
-snow1.BackgroundTransparency = 1
-snow1.Text = "❄"
-snow1.TextColor3 = Color3.fromRGB(180, 210, 255)
-snow1.TextSize = 18
-snow1.Font = Enum.Font.Gotham
-snow1.Parent = main
 
 local openBtn = Instance.new("TextButton")
 openBtn.Size = UDim2.new(0, 130, 0, 34)
@@ -413,35 +396,25 @@ local function find_target()
     return best_player, best_part, best_screen
 end
 
-local function set_camera_type_for_aim(on)
-    if on then
-        if Camera.CameraType ~= Enum.CameraType.Scriptable then
-            saved_camera_type = Camera.CameraType
-            Camera.CameraType = Enum.CameraType.Scriptable
-        end
-    else
-        if saved_camera_type and Camera.CameraType == Enum.CameraType.Scriptable then
-            Camera.CameraType = saved_camera_type
-        end
-        saved_camera_type = nil
-    end
+local function aim_with_mouse(target_pos)
+    local screen_pos, on_screen = Camera:WorldToViewportPoint(target_pos)
+    if not on_screen then return end
+    local center = Camera.ViewportSize / 2
+    local dx = screen_pos.X - center.X
+    local dy = screen_pos.Y - center.Y
+
+    if math.abs(dx) < 1 and math.abs(dy) < 1 then return end
+
+    local move_x = dx * CONFIG.smooth
+    local move_y = dy * CONFIG.smooth
+
+    pcall(function()
+        mousemoverel(move_x, move_y)
+    end)
 end
 
-local function aim_at(target_pos)
-    local cam_pos = Camera.CFrame.Position
-    local target_cf = CFrame.lookAt(cam_pos, target_pos)
-    if CONFIG.lock_mode == "hard" then
-        Camera.CFrame = target_cf
-    else
-        Camera.CFrame = Camera.CFrame:Lerp(target_cf, math.clamp(CONFIG.smooth, 0.05, 1))
-    end
-end
-
-RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value + 1, function()
+RunService.RenderStepped:Connect(function()
     if not CONFIG.enabled or not CONFIG.aim_active then
-        if saved_camera_type then
-            set_camera_type_for_aim(false)
-        end
         current_target = nil
         current_part = nil
         targetBox.Visible = false
@@ -452,8 +425,6 @@ RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value
         targetLine.Text = "target: none"
         return
     end
-
-    set_camera_type_for_aim(true)
 
     if current_target then
         if not is_valid_target(current_target) then
@@ -491,7 +462,7 @@ RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value
             else
                 targetBox.Visible = false
             end
-            aim_at(part.Position)
+            aim_with_mouse(part.Position)
         end
     else
         targetBox.Visible = false
@@ -511,7 +482,6 @@ UserInputService.InputBegan:Connect(function(input, gp)
         if not CONFIG.aim_active then
             current_target = nil
             current_part = nil
-            set_camera_type_for_aim(false)
         end
         print("[olliE] Aim:", CONFIG.aim_active and "ON" or "OFF")
     elseif input.KeyCode == CONFIG.gui_key then
@@ -525,4 +495,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Aimbot v13 loaded. V = aim, Tab = GUI.")
+print("[olliE] Aimbot v14 loaded. V = aim, Tab = GUI.")

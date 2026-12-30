@@ -1,12 +1,14 @@
--- olliE Roblox Aimbot v5 — fixed load order, render priority, head/body turn, auto-switch
+-- olliE Roblox Aimbot v6 — PlayerGui fallback, step-by-step prints, hard camera + mouse aim
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
-local CoreGui = game:GetService("CoreGui")
+
+print("[olliE] === script start ===")
 
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
+print("[olliE] LocalPlayer:", LocalPlayer and LocalPlayer.Name or "nil")
 
 local CONFIG = {
     enabled = true,
@@ -26,26 +28,20 @@ local CONFIG = {
 local current_target = nil
 local current_part = nil
 
--- GUI parent
-local gui_parent = CoreGui
-pcall(function()
-    if not gui_parent then
-        gui_parent = LocalPlayer:WaitForChild("PlayerGui")
-    end
-end)
-if not gui_parent then
-    gui_parent = LocalPlayer:WaitForChild("PlayerGui")
-end
+-- GUI parent — PlayerGui is always available
+local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
+print("[olliE] gui_parent:", gui_parent and gui_parent:GetFullName() or "nil")
 
--- GUI
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aimbot_v5"
+gui.Name = "olliE_Aimbot_v6"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.DisplayOrder = 999
 gui.Parent = gui_parent
+print("[olliE] ScreenGui parented")
 
--- FOV circle FIRST (referenced by sliders)
+-- FOV circle
 local fovCircle = Instance.new("Frame")
 fovCircle.Size = UDim2.new(0, CONFIG.fov * 2, 0, CONFIG.fov * 2)
 fovCircle.Position = UDim2.new(0.5, -CONFIG.fov, 0.5, -CONFIG.fov)
@@ -73,16 +69,13 @@ local tboxStroke = Instance.new("UIStroke")
 tboxStroke.Color = Color3.fromRGB(255, 70, 70)
 tboxStroke.Thickness = 2
 tboxStroke.Parent = targetBox
-local tboxCorner = Instance.new("UICorner")
-tboxCorner.CornerRadius = UDim.new(0, 6)
-tboxCorner.Parent = targetBox
 
 -- Main panel
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 280, 0, 360)
-main.Position = UDim2.new(0, 24, 0, 90)
+main.Size = UDim2.new(0, 280, 0, 380)
+main.Position = UDim2.new(0, 40, 0, 100)
 main.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
-main.BackgroundTransparency = 0.06
+main.BackgroundTransparency = 0.05
 main.BorderSizePixel = 0
 main.Active = true
 main.Draggable = true
@@ -95,12 +88,11 @@ mainCorner.Parent = main
 local mainStroke = Instance.new("UIStroke")
 mainStroke.Color = Color3.fromRGB(0, 255, 160)
 mainStroke.Thickness = 1.5
-mainStroke.Transparency = 0.25
+mainStroke.Transparency = 0.2
 mainStroke.Parent = main
 
 local topBar = Instance.new("Frame")
 topBar.Size = UDim2.new(1, 0, 0, 4)
-topBar.Position = UDim2.new(0, 0, 0, 0)
 topBar.BackgroundColor3 = Color3.fromRGB(0, 255, 160)
 topBar.BorderSizePixel = 0
 topBar.Parent = main
@@ -112,7 +104,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -50, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 10)
 title.BackgroundTransparency = 1
-title.Text = "olliE  //  aimbot v5"
+title.Text = "olliE  //  aimbot v6"
 title.TextColor3 = Color3.fromRGB(240, 240, 255)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 17
@@ -161,7 +153,6 @@ local function divider(y)
 end
 divider(94)
 
--- Slider builder (fovCircle exists by now)
 local function make_slider(label, y, min, max, default, is_float, callback)
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(0.5, 0, 0, 16)
@@ -248,16 +239,13 @@ make_slider("FOV", 104, 40, 600, CONFIG.fov, false, function(v)
     fovCircle.Size = UDim2.new(0, v * 2, 0, v * 2)
     fovCircle.Position = UDim2.new(0.5, -v, 0.5, -v)
 end)
-
 make_slider("SMOOTH", 150, 0.05, 1.0, CONFIG.smooth, true, function(v)
     CONFIG.smooth = v
 end)
-
 make_slider("RANGE", 196, 20, 1000, CONFIG.max_dist, false, function(v)
     CONFIG.max_dist = v
 end)
 
--- Toggle builder
 local function make_toggle(label, y, default_on, callback)
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, -70, 0, 26)
@@ -311,7 +299,7 @@ make_toggle("HARD LOCK", 296, true, function(v) CONFIG.lock_mode = v and "hard" 
 
 local footer = Instance.new("TextLabel")
 footer.Size = UDim2.new(1, -36, 0, 20)
-footer.Position = UDim2.new(0, 18, 0, 328)
+footer.Position = UDim2.new(0, 18, 0, 348)
 footer.BackgroundTransparency = 1
 footer.Text = "LEFT SHIFT  toggle  |  F8  hide"
 footer.TextColor3 = Color3.fromRGB(110, 110, 130)
@@ -320,7 +308,8 @@ footer.TextSize = 11
 footer.TextXAlignment = Enum.TextXAlignment.Left
 footer.Parent = main
 
--- Target logic
+print("[olliE] GUI built")
+
 local function get_part(character, part_name)
     if not character then return nil end
     return character:FindFirstChild(part_name) or character:FindFirstChild("HumanoidRootPart")
@@ -366,7 +355,6 @@ local function find_target()
     return best_player, best_part, best_screen
 end
 
--- Aim
 local function aim_at(target_pos)
     local cam_pos = Camera.CFrame.Position
     local dir = target_pos - cam_pos
@@ -385,7 +373,6 @@ local function aim_at(target_pos)
             local head = char:FindFirstChild("Head")
             local yaw = math.atan2(-dir.X, -dir.Z)
             local pitch = math.asin(math.clamp(dir.Unit.Y, -1, 1))
-
             if root then
                 local cur = root.CFrame
                 root.CFrame = CFrame.new(cur.Position) * CFrame.Angles(0, yaw, 0)
@@ -399,7 +386,6 @@ local function aim_at(target_pos)
     end
 end
 
--- Render loop bound at priority 200 (beats Roblox camera controller at 200)
 RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value + 1, function()
     if not CONFIG.enabled or not CONFIG.aim_active then
         current_target = nil
@@ -431,6 +417,7 @@ RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value
         if p then
             current_target = p
             current_part = part
+            print("[olliE] Locked onto:", p.Name)
         end
     end
 
@@ -461,7 +448,6 @@ RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value
     targetLine.Text = "target: " .. (current_target and current_target.Name or "none")
 end)
 
--- Hotkeys
 UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
     if input.KeyCode == CONFIG.aim_key then
@@ -473,6 +459,7 @@ UserInputService.InputBegan:Connect(function(input, gp)
         print("[olliE] Aim:", CONFIG.aim_active and "ON" or "OFF")
     elseif input.KeyCode == CONFIG.gui_key then
         gui.Enabled = not gui.Enabled
+        print("[olliE] GUI:", gui.Enabled and "ON" or "OFF")
     end
 end)
 
@@ -480,4 +467,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Aimbot v5 loaded. LeftShift = toggle, F8 = GUI.")
+print("[olliE] === loaded OK ===")

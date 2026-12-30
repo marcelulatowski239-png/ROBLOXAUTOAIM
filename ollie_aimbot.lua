@@ -1,14 +1,11 @@
--- olliE Roblox Aimbot v6 — PlayerGui fallback, step-by-step prints, hard camera + mouse aim
+-- olliE Roblox Aimbot v7 — mouse-move aim, V toggle, RightShift GUI, auto-switch
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-print("[olliE] === script start ===")
-
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
-print("[olliE] LocalPlayer:", LocalPlayer and LocalPlayer.Name or "nil")
 
 local CONFIG = {
     enabled = true,
@@ -19,29 +16,24 @@ local CONFIG = {
     max_dist = 600,
     part = "Head",
     team_check = true,
-    lock_mode = "hard",
-    turn_character = true,
-    aim_key = Enum.KeyCode.LeftShift,
-    gui_key = Enum.KeyCode.F8,
+    turn_character = false,
+    aim_key = Enum.KeyCode.V,
+    gui_key = Enum.KeyCode.RightShift,
 }
 
 local current_target = nil
 local current_part = nil
 
--- GUI parent — PlayerGui is always available
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
-print("[olliE] gui_parent:", gui_parent and gui_parent:GetFullName() or "nil")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aimbot_v6"
+gui.Name = "olliE_Aimbot_v7"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.DisplayOrder = 999
 gui.Parent = gui_parent
-print("[olliE] ScreenGui parented")
 
--- FOV circle
 local fovCircle = Instance.new("Frame")
 fovCircle.Size = UDim2.new(0, CONFIG.fov * 2, 0, CONFIG.fov * 2)
 fovCircle.Position = UDim2.new(0.5, -CONFIG.fov, 0.5, -CONFIG.fov)
@@ -58,7 +50,6 @@ fovStroke.Thickness = 1.5
 fovStroke.Transparency = 0.35
 fovStroke.Parent = fovCircle
 
--- Target box
 local targetBox = Instance.new("Frame")
 targetBox.Size = UDim2.new(0, 40, 0, 40)
 targetBox.BackgroundTransparency = 1
@@ -70,7 +61,6 @@ tboxStroke.Color = Color3.fromRGB(255, 70, 70)
 tboxStroke.Thickness = 2
 tboxStroke.Parent = targetBox
 
--- Main panel
 local main = Instance.new("Frame")
 main.Size = UDim2.new(0, 280, 0, 380)
 main.Position = UDim2.new(0, 40, 0, 100)
@@ -104,7 +94,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -50, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 10)
 title.BackgroundTransparency = 1
-title.Text = "olliE  //  aimbot v6"
+title.Text = "olliE  //  aimbot v7"
 title.TextColor3 = Color3.fromRGB(240, 240, 255)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 17
@@ -301,14 +291,12 @@ local footer = Instance.new("TextLabel")
 footer.Size = UDim2.new(1, -36, 0, 20)
 footer.Position = UDim2.new(0, 18, 0, 348)
 footer.BackgroundTransparency = 1
-footer.Text = "LEFT SHIFT  toggle  |  F8  hide"
+footer.Text = "V  toggle aim  |  R-SHIFT  gui"
 footer.TextColor3 = Color3.fromRGB(110, 110, 130)
 footer.Font = Enum.Font.Gotham
 footer.TextSize = 11
 footer.TextXAlignment = Enum.TextXAlignment.Left
 footer.Parent = main
-
-print("[olliE] GUI built")
 
 local function get_part(character, part_name)
     if not character then return nil end
@@ -356,37 +344,23 @@ local function find_target()
 end
 
 local function aim_at(target_pos)
-    local cam_pos = Camera.CFrame.Position
-    local dir = target_pos - cam_pos
+    local screen_pos, on_screen = Camera:WorldToViewportPoint(target_pos)
+    if not on_screen then return end
+    local center = Camera.ViewportSize / 2
+    local dx = screen_pos.X - center.X
+    local dy = screen_pos.Y - center.Y
 
-    local target_cf = CFrame.lookAt(cam_pos, target_pos)
-    if CONFIG.lock_mode == "hard" then
-        Camera.CFrame = target_cf
-    else
-        Camera.CFrame = Camera.CFrame:Lerp(target_cf, math.clamp(CONFIG.smooth, 0.05, 1))
-    end
+    if math.abs(dx) < 1 and math.abs(dy) < 1 then return end
 
-    if CONFIG.turn_character then
-        local char = LocalPlayer.Character
-        if char then
-            local root = char:FindFirstChild("HumanoidRootPart")
-            local head = char:FindFirstChild("Head")
-            local yaw = math.atan2(-dir.X, -dir.Z)
-            local pitch = math.asin(math.clamp(dir.Unit.Y, -1, 1))
-            if root then
-                local cur = root.CFrame
-                root.CFrame = CFrame.new(cur.Position) * CFrame.Angles(0, yaw, 0)
-            end
-            if head and head:FindFirstChild("Neck") then
-                local neck = head.Neck
-                local base = CFrame.new(0, 0.8, 0)
-                neck.C0 = base * CFrame.Angles(pitch, 0, 0)
-            end
-        end
-    end
+    local move_x = dx * CONFIG.smooth
+    local move_y = dy * CONFIG.smooth
+
+    pcall(function()
+        mousemoverel(move_x, move_y)
+    end)
 end
 
-RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value + 1, function()
+RunService.RenderStepped:Connect(function()
     if not CONFIG.enabled or not CONFIG.aim_active then
         current_target = nil
         current_part = nil
@@ -417,7 +391,6 @@ RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value
         if p then
             current_target = p
             current_part = part
-            print("[olliE] Locked onto:", p.Name)
         end
     end
 
@@ -467,4 +440,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] === loaded OK ===")
+print("[olliE] Aimbot v7 loaded. V = toggle aim, RightShift = GUI.")

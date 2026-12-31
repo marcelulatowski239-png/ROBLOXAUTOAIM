@@ -1,4 +1,4 @@
-print("V36 START")
+print("V37 START")
 local P = game:GetService("Players")
 local RS = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -23,72 +23,116 @@ local C = { on = false, range = 160, atk = 16, cps = 10, follow = true, speed = 
 local tgt, lastAtk, ctrlOff, spd, oldCam = nil, 0, false, nil, nil
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_v36"
+gui.Name = "olliE_v37"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
 gui.Parent = pg
 
+-- New Year 2026 panel
 local panel = Instance.new("Frame")
-panel.Size = UDim2.new(0, 210, 0, 118)
-panel.Position = UDim2.new(0, 20, 0, 80)
-panel.BackgroundColor3 = Color3.fromRGB(250, 250, 252)
+panel.Size = UDim2.new(0, 230, 0, 150)
+panel.Position = UDim2.new(0.5, -115, 0.5, -75)
+panel.BackgroundColor3 = Color3.fromRGB(14, 14, 22)
+panel.BackgroundTransparency = 0.04
 panel.BorderSizePixel = 0
 panel.Active = true
 panel.Draggable = true
 panel.Parent = gui
 local pc = Instance.new("UICorner")
-pc.CornerRadius = UDim.new(0, 10)
+pc.CornerRadius = UDim.new(0, 14)
 pc.Parent = panel
 local ps = Instance.new("UIStroke")
-ps.Color = Color3.fromRGB(200, 35, 45)
+ps.Color = Color3.fromRGB(255, 200, 60)
 ps.Thickness = 2
+ps.Transparency = 0.1
 ps.Parent = panel
 
+local grad = Instance.new("UIGradient")
+grad.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 16, 30)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(35, 25, 60)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(55, 35, 75)),
+}
+grad.Rotation = 90
+grad.Parent = panel
+
+-- Gold top firework strip
+local bar = Instance.new("Frame")
+bar.Size = UDim2.new(1, 0, 0, 6)
+bar.BackgroundColor3 = Color3.fromRGB(255, 200, 60)
+bar.BorderSizePixel = 0
+bar.Parent = panel
+local bc = Instance.new("UICorner")
+bc.CornerRadius = UDim.new(0, 8)
+bc.Parent = bar
+
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -16, 0, 24)
-title.Position = UDim2.new(0, 8, 0, 6)
+title.Size = UDim2.new(1, -20, 0, 28)
+title.Position = UDim2.new(0, 10, 0, 10)
 title.BackgroundTransparency = 1
-title.Text = "🎄 olliE KILL AURA v36"
-title.TextColor3 = Color3.fromRGB(180, 25, 35)
+title.Text = "🎆  olliE KILL AURA  |  2026  🎆"
+title.TextColor3 = Color3.fromRGB(255, 215, 80)
 title.Font = Enum.Font.GothamBold
-title.TextSize = 13
-title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextSize = 14
+title.TextXAlignment = Enum.TextXAlignment.Center
 title.Parent = panel
 
 local stLbl = Instance.new("TextLabel")
-stLbl.Size = UDim2.new(1, -16, 0, 18)
-stLbl.Position = UDim2.new(0, 8, 0, 32)
+stLbl.Size = UDim2.new(1, -20, 0, 18)
+stLbl.Position = UDim2.new(0, 10, 0, 42)
 stLbl.BackgroundTransparency = 1
 stLbl.Text = "IDLE | V = aura | Tab = gui"
-stLbl.TextColor3 = Color3.fromRGB(100, 110, 130)
-stLbl.Font = Enum.Font.Gotham
+stLbl.TextColor3 = Color3.fromRGB(180, 180, 210)
+stLbl.Font = Enum.Font.GothamBold
 stLbl.TextSize = 11
-stLbl.TextXAlignment = Enum.TextXAlignment.Left
 stLbl.Parent = panel
 
 local tgtLbl = Instance.new("TextLabel")
-tgtLbl.Size = UDim2.new(1, -16, 0, 18)
-tgtLbl.Position = UDim2.new(0, 8, 0, 50)
+tgtLbl.Size = UDim2.new(1, -20, 0, 18)
+tgtLbl.Position = UDim2.new(0, 10, 0, 62)
 tgtLbl.BackgroundTransparency = 1
 tgtLbl.Text = "target: none"
-tgtLbl.TextColor3 = Color3.fromRGB(140, 140, 160)
+tgtLbl.TextColor3 = Color3.fromRGB(255, 230, 120)
 tgtLbl.Font = Enum.Font.GothamBold
-tgtLbl.TextSize = 11
-tgtLbl.TextXAlignment = Enum.TextXAlignment.Left
+tgtLbl.TextSize = 12
 tgtLbl.Parent = panel
 
 local info = Instance.new("TextLabel")
-info.Size = UDim2.new(1, -16, 0, 18)
-info.Position = UDim2.new(0, 8, 0, 68)
+info.Size = UDim2.new(1, -20, 0, 18)
+info.Position = UDim2.new(0, 10, 0, 84)
 info.BackgroundTransparency = 1
-info.Text = "R 160 | Atk 16 | CPS 10"
-info.TextColor3 = Color3.fromRGB(140, 140, 160)
+info.Text = "R 160  |  Atk 16  |  CPS 10  |  Follow ON"
+info.TextColor3 = Color3.fromRGB(150, 150, 180)
 info.Font = Enum.Font.Gotham
 info.TextSize = 10
-info.TextXAlignment = Enum.TextXAlignment.Left
 info.Parent = panel
 
+local hint = Instance.new("TextLabel")
+hint.Size = UDim2.new(1, -20, 0, 30)
+hint.Position = UDim2.new(0, 10, 0, 108)
+hint.BackgroundTransparency = 1
+hint.Text = "🎊 HAPPY NEW YEAR 2026 🎊"
+hint.TextColor3 = Color3.fromRGB(255, 190, 60)
+hint.Font = Enum.Font.GothamBold
+hint.TextSize = 12
+hint.TextXAlignment = Enum.TextXAlignment.Center
+hint.Parent = panel
+
+-- Small firework dots on the panel
+for i = 1, 6 do
+    local dot = Instance.new("Frame")
+    dot.Size = UDim2.new(0, 4, 0, 4)
+    dot.Position = UDim2.new(0, 14 + i * 34, 0, 140)
+    dot.BackgroundColor3 = Color3.fromHSV((i * 0.15) % 1, 0.7, 1)
+    dot.BorderSizePixel = 0
+    dot.Parent = panel
+    local dc = Instance.new("UICorner")
+    dc.CornerRadius = UDim.new(1, 0)
+    dc.Parent = dot
+end
+
+-- ESP
 local esp = {}
 local function mk(p)
     if p == LP then return end
@@ -195,6 +239,7 @@ local function setCtrl(off)
     end)
 end
 
+-- Aim: camera points at chest, body faces target via AutoRotate + Move
 local function lockOn(part)
     pcall(function()
         Cam.CFrame = CFrame.lookAt(Cam.CFrame.Position, part.Position)
@@ -202,16 +247,8 @@ local function lockOn(part)
     pcall(function()
         local ch = LP.Character
         if not ch then return end
-        local root = ch:FindFirstChild("HumanoidRootPart")
         local hum = ch:FindFirstChildOfClass("Humanoid")
-        if root then
-            local dir = part.Position - root.Position
-            local flat = Vector3.new(dir.X, 0, dir.Z)
-            if flat.Magnitude > 0.01 then
-                root.CFrame = CFrame.lookAt(root.Position, root.Position + flat.Unit)
-            end
-            if hum then hum.AutoRotate = false end
-        end
+        if hum then hum.AutoRotate = true end
     end)
 end
 
@@ -252,13 +289,19 @@ local function chase(p)
         if C.follow then
             if not spd then spd = hum.WalkSpeed end
             hum.WalkSpeed = C.speed
+
             if d > C.atk * 0.75 then
+                -- Walk directly toward target; AutoRotate keeps body facing the move vector
                 hum:Move(flat.Unit, false)
                 if diff.Y > 3.2 and hum.FloorMaterial ~= Enum.Material.Air then
                     hum.Jump = true
                 end
             else
                 hum:Move(Vector3.zero, false)
+                -- when close, face them directly
+                if flat.Magnitude > 0.01 then
+                    root.CFrame = CFrame.lookAt(root.Position, root.Position + flat.Unit)
+                end
             end
         end
     end)
@@ -333,7 +376,7 @@ RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function
             end
         end
     end)
-    stLbl.Text = "AURA ON | V = off"
+    stLbl.Text = "AURA ON | FOLLOWING"
     tgtLbl.Text = "target: " .. (tgt and tgt.Name or "none")
 end)
 
@@ -351,4 +394,4 @@ UIS.InputBegan:Connect(function(inp, gp)
 end)
 
 WS:GetPropertyChangedSignal("CurrentCamera"):Connect(function() Cam = WS.CurrentCamera end)
-print("V36 LOADED OK")
+print("V37 LOADED OK")

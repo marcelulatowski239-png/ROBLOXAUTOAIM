@@ -1,4 +1,7 @@
--- olliE Roblox Kill Aura v26 — wipes old GUI, clean single swing, real follow
+-- olliE Roblox Kill Aura v27 — kills old loops + GUIs, clean single swing, real follow
+pcall(function() RunService:UnbindFromRenderStep("olliE_KillAuraLoop") end)
+pcall(function() RunService:UnbindFromRenderStep("olliE_AimbotLoop") end)
+
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -7,19 +10,15 @@ local Workspace = game:GetService("Workspace")
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 
--- WIPE all old olliE GUIs first
+-- Wipe every old olliE GUI
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 for _, child in ipairs(gui_parent:GetChildren()) do
-    if child.Name:match("^olliE_") then
-        child:Destroy()
-    end
+    if child.Name:match("^olliE_") then child:Destroy() end
 end
 local core = game:GetService("CoreGui")
 pcall(function()
     for _, child in ipairs(core:GetChildren()) do
-        if child.Name:match("^olliE_") then
-            child:Destroy()
-        end
+        if child.Name:match("^olliE_") then child:Destroy() end
     end
 end)
 
@@ -46,7 +45,7 @@ local saved_walkspeed = nil
 local saved_cam_type = nil
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_KillAura_v26"
+gui.Name = "olliE_KillAura_v27"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
@@ -169,7 +168,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -70, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "🎄  olliE // KILL AURA v26  🎄"
+title.Text = "🎄  olliE // KILL AURA v27  🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 14
@@ -670,4 +669,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Kill Aura v26 loaded. V = aura, TAB = GUI.")
+print("[olliE] Kill Aura v27 loaded. V = aura, TAB = GUI.")

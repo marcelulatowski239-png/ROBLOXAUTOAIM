@@ -1,4 +1,4 @@
-print("🔥 V39 LIVE 🔥")
+print("✅ V40 2027 START")
 local P = game:GetService("Players")
 local RS = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -6,18 +6,22 @@ local WS = game:GetService("Workspace")
 local VU = game:GetService("VirtualUser")
 local LP = P.LocalPlayer
 local Cam = WS.CurrentCamera
+print("✅ services ok")
 
 pcall(function() RS:UnbindFromRenderStep("olliE_Aura") end)
 pcall(function() RS:UnbindFromRenderStep("olliE_KillAuraLoop") end)
 pcall(function() RS:UnbindFromRenderStep("olliE_AimbotLoop") end)
+print("✅ old loops unbound")
 
--- Nuke ALL ScreenGuis in PlayerGui
 local pg = LP:WaitForChild("PlayerGui")
+local killed = 0
 for _, c in ipairs(pg:GetChildren()) do
     if c:IsA("ScreenGui") then
-        pcall(function() c:Destroy() end)
+        local ok = pcall(function() c:Destroy() end)
+        if ok then killed = killed + 1 end
     end
 end
+print("✅ destroyed old GUIs:", killed)
 
 local on = false
 local tgt = nil
@@ -26,33 +30,36 @@ local oldCam = nil
 local spd = nil
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "NY2026"
+gui.Name = "olliE_NewYear_2027"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
 gui.Parent = pg
+print("✅ new ScreenGui parented")
 
 local panel = Instance.new("Frame")
-panel.Size = UDim2.new(0, 240, 0, 120)
-panel.Position = UDim2.new(0.5, -120, 0.5, -60)
-panel.BackgroundColor3 = Color3.fromRGB(15, 15, 25)
+panel.Size = UDim2.new(0, 260, 0, 130)
+panel.Position = UDim2.new(0.5, -130, 0.5, -65)
+panel.BackgroundColor3 = Color3.fromRGB(12, 12, 20)
 panel.BorderSizePixel = 0
 panel.Active = true
 panel.Draggable = true
 panel.Parent = gui
+
 local pc = Instance.new("UICorner")
 pc.CornerRadius = UDim.new(0, 14)
 pc.Parent = panel
+
 local ps = Instance.new("UIStroke")
 ps.Color = Color3.fromRGB(255, 200, 60)
 ps.Thickness = 2
 ps.Parent = panel
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -20, 0, 26)
-title.Position = UDim2.new(0, 10, 0, 10)
+title.Size = UDim2.new(1, -20, 0, 28)
+title.Position = UDim2.new(0, 10, 0, 8)
 title.BackgroundTransparency = 1
-title.Text = "🎆 olliE KILL AURA 2026 🎆"
+title.Text = "🎆 olliE KILL AURA 2027 🎆"
 title.TextColor3 = Color3.fromRGB(255, 215, 80)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 14
@@ -63,7 +70,7 @@ local st = Instance.new("TextLabel")
 st.Size = UDim2.new(1, -20, 0, 20)
 st.Position = UDim2.new(0, 10, 0, 40)
 st.BackgroundTransparency = 1
-st.Text = "IDLE | V = ON/OFF | Tab = hide"
+st.Text = "IDLE | V = aura | Tab = gui"
 st.TextColor3 = Color3.fromRGB(200, 200, 230)
 st.Font = Enum.Font.GothamBold
 st.TextSize = 12
@@ -81,14 +88,15 @@ tl.Parent = panel
 
 local ny = Instance.new("TextLabel")
 ny.Size = UDim2.new(1, -20, 0, 22)
-ny.Position = UDim2.new(0, 10, 0, 88)
+ny.Position = UDim2.new(0, 10, 0, 96)
 ny.BackgroundTransparency = 1
-ny.Text = "🎊 HAPPY NEW YEAR 2026 🎊"
+ny.Text = "🎊 HAPPY NEW YEAR 2027 🎊"
 ny.TextColor3 = Color3.fromRGB(255, 190, 60)
 ny.Font = Enum.Font.GothamBold
 ny.TextSize = 12
 ny.TextXAlignment = Enum.TextXAlignment.Center
 ny.Parent = panel
+print("✅ panel built")
 
 local esp = {}
 
@@ -231,7 +239,6 @@ local function restore()
 end
 
 RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function()
-    -- ESP
     pcall(function()
         local myPos = (getRoot(LP) and getRoot(LP).Position) or Cam.CFrame.Position
         for p, e in pairs(esp) do
@@ -262,7 +269,7 @@ RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function
     if not on then
         setCam(false); restore()
         tgt = nil
-        st.Text = "IDLE | V = ON/OFF | Tab = hide"
+        st.Text = "IDLE | V = aura | Tab = gui"
         tl.Text = "target: none"
         return
     end
@@ -304,4 +311,4 @@ WS:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Cam = WS.CurrentCamera
 end)
 
-print("🔥 V39 LOADED OK 🔥")
+print("✅ V40 2027 LOADED OK")

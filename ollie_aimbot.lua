@@ -1,8 +1,9 @@
--- olliE Roblox Aimbot v19 — body yaw synced + camera-relative Humanoid:Move
+-- olliE Roblox Aimbot v21 — chest lock, auto-attack, body yaw sync, Christmas GUI
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+local VirtualUser = game:GetService("VirtualUser")
 
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
@@ -10,29 +11,31 @@ local Camera = Workspace.CurrentCamera
 local CONFIG = {
     enabled = true,
     aim_active = false,
+    auto_attack = true,
     esp_enabled = true,
     fov = 180,
-    smooth = 0.35,
-    prediction = 0.10,
-    min_dist = 3,
+    smooth = 0.5,
+    prediction = 0.08,
+    min_dist = 2,
     max_dist = 800,
-    part = "Head",
+    part = "HumanoidRootPart",
     team_check = true,
     aim_key = Enum.KeyCode.V,
     gui_key = Enum.KeyCode.Tab,
 }
 
-local PARTS = { "Head", "UpperTorso", "HumanoidRootPart" }
+local PARTS = { "HumanoidRootPart", "UpperTorso", "Head" }
 local part_idx = 1
 
 local current_target = nil
 local current_part = nil
 local saved_camera_type = nil
+local last_attack = 0
 
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aimbot_v19"
+gui.Name = "olliE_Aimbot_v21"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -120,10 +123,10 @@ Players.PlayerRemoving:Connect(function(p)
     remove_esp(p)
 end)
 
--- Panel
+-- Main panel
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 300, 0, 430)
-main.Position = UDim2.new(0.5, -150, 0.5, -215)
+main.Size = UDim2.new(0, 300, 0, 470)
+main.Position = UDim2.new(0.5, -150, 0.5, -235)
 main.BackgroundColor3 = Color3.fromRGB(250, 250, 252)
 main.BackgroundTransparency = 0.04
 main.BorderSizePixel = 0
@@ -172,7 +175,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -70, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "🎄  olliE // aimbot v19  🎄"
+title.Text = "🎄  olliE // aimbot v21  🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 15
@@ -382,12 +385,13 @@ local function make_toggle(label, y, default_on, callback)
     end)
 end
 
-make_toggle("ESP", 296, CONFIG.esp_enabled, function(v) CONFIG.esp_enabled = v end)
-make_toggle("TEAM CHECK", 326, CONFIG.team_check, function(v) CONFIG.team_check = v end)
+make_toggle("AUTO ATTACK", 296, CONFIG.auto_attack, function(v) CONFIG.auto_attack = v end)
+make_toggle("ESP", 326, CONFIG.esp_enabled, function(v) CONFIG.esp_enabled = v end)
+make_toggle("TEAM CHECK", 356, CONFIG.team_check, function(v) CONFIG.team_check = v end)
 
 local partBtn = Instance.new("TextButton")
 partBtn.Size = UDim2.new(1, -36, 0, 26)
-partBtn.Position = UDim2.new(0, 18, 0, 358)
+partBtn.Position = UDim2.new(0, 18, 0, 388)
 partBtn.BackgroundColor3 = Color3.fromRGB(210, 40, 50)
 partBtn.Text = "TARGET: " .. CONFIG.part
 partBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -407,7 +411,7 @@ end)
 
 local footer = Instance.new("TextLabel")
 footer.Size = UDim2.new(1, -36, 0, 20)
-footer.Position = UDim2.new(0, 18, 0, 396)
+footer.Position = UDim2.new(0, 18, 0, 430)
 footer.BackgroundTransparency = 1
 footer.Text = "❄  V  aim  |  TAB  gui  ❄"
 footer.TextColor3 = Color3.fromRGB(160, 140, 160)
@@ -446,7 +450,10 @@ end)
 
 local function get_part(character, part_name)
     if not character then return nil end
-    return character:FindFirstChild(part_name) or character:FindFirstChild("HumanoidRootPart")
+    return character:FindFirstChild(part_name)
+        or character:FindFirstChild("UpperTorso")
+        or character:FindFirstChild("HumanoidRootPart")
+        or character:FindFirstChild("Head")
 end
 
 local function is_valid_target(player)
@@ -476,7 +483,7 @@ local function find_target()
         local to_target = world_pos - cam_pos
         local stud_dist = to_target.Magnitude
         if stud_dist < CONFIG.min_dist or stud_dist > CONFIG.max_dist then continue end
-        if cam_look:Dot(to_target.Unit) < 0.1 then continue end
+        if cam_look:Dot(to_target.Unit) < -0.2 then continue end
         local screen_pos, on_screen = Camera:WorldToViewportPoint(world_pos)
         if not on_screen then continue end
         local dx = screen_pos.X - screen_center.X
@@ -524,15 +531,17 @@ local function aim_at(target_pos, target_player)
         Camera.CFrame = Camera.CFrame:Lerp(target_cf, CONFIG.smooth)
     end
 
-    -- Body follows camera yaw
     local char = LocalPlayer.Character
     if char then
         local root = char:FindFirstChild("HumanoidRootPart")
         local hum = char:FindFirstChildOfClass("Humanoid")
         if root then
-            local _, cam_yaw, _ = Camera.CFrame:ToOrientation()
-            local cur = root.CFrame
-            root.CFrame = CFrame.new(cur.Position) * CFrame.Angles(0, cam_yaw, 0)
+            local look = Camera.CFrame.LookVector
+            local flat_look = Vector3.new(look.X, 0, look.Z)
+            if flat_look.Magnitude > 0.001 then
+                flat_look = flat_look.Unit
+                root.CFrame = CFrame.lookAt(root.Position, root.Position + flat_look)
+            end
             if hum then
                 hum.AutoRotate = false
             end
@@ -540,8 +549,6 @@ local function aim_at(target_pos, target_player)
     end
 end
 
--- Read WASD and push Humanoid:Move in camera-relative direction every aim frame,
--- so forward is always where the camera looks — no flip after 180° turn.
 local function apply_manual_movement()
     local char = LocalPlayer.Character
     if not char then return end
@@ -564,6 +571,17 @@ local function apply_manual_movement()
     local dir = (flat_fwd * fwd + flat_right * side).Unit
 
     hum:Move(dir, false)
+end
+
+local function auto_attack_tick()
+    if not CONFIG.auto_attack then return end
+    local now = tick()
+    if now - last_attack < 0.08 then return end
+    last_attack = now
+    pcall(function()
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton1(Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2))
+    end)
 end
 
 local function restore_character()
@@ -662,6 +680,7 @@ RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value
         if part then
             current_part = part
             aim_at(part.Position, current_target)
+            auto_attack_tick()
         end
     end
 
@@ -696,4 +715,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Aimbot v19 loaded. V = aim, Tab = GUI.")
+print("[olliE] Aimbot v21 loaded. V = aim, Tab = GUI.")

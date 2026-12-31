@@ -1,4 +1,4 @@
-print("✅ V53 2027 START")
+print("✅ V54 2027 START")
 
 local P = game:GetService("Players")
 local RS = game:GetService("RunService")
@@ -46,16 +46,16 @@ for _, c in ipairs(pg:GetChildren()) do
     end
 end
 
-local C = { on = true, range = 160, atk = 10, cps = 4, follow = true, speed = 28, esp = true }
+local C = { on = true, range = 160, atk = 10, cooldown = 0.65, follow = true, speed = 28, esp = true }
 local tgt = nil
-local lastAtk = 0
+local nextSwing = 0
 local lastEquip = 0
 local oldSpd = nil
 local ctrlOff = false
 
 -- GUI 2027
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_2027_v53"
+gui.Name = "olliE_2027_v54"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
@@ -181,10 +181,10 @@ espBtn = mkBtn("ESP: ON", 12, 108, 118, Color3.fromRGB(0, 140, 75), function()
     espBtn.BackgroundColor3 = C.esp and Color3.fromRGB(0, 140, 75) or Color3.fromRGB(70, 70, 90)
 end)
 
-local cpsBtn
-cpsBtn = mkBtn("CPS: 4", 138, 108, 118, Color3.fromRGB(70, 70, 120), function()
-    C.cps = (C.cps == 4) and 6 or 4
-    cpsBtn.Text = "CPS: " .. C.cps
+local cdBtn
+cdBtn = mkBtn("CD: 0.65s", 138, 108, 118, Color3.fromRGB(70, 70, 120), function()
+    C.cooldown = (C.cooldown == 0.65) and 0.5 or 0.65
+    cdBtn.Text = string.format("CD: %.2fs", C.cooldown)
 end)
 
 local ny = Instance.new("TextLabel")
@@ -296,8 +296,12 @@ local function equipOnce()
     end
 end
 
--- Prawdziwy swing w stylu Minecraft: crosshair center click + tool Activate
-local function swing(part)
+-- JEDEN cios na cykl, dopiero gdy pasek cooldownu się naładuje
+local function swingOnce(part)
+    local now = tick()
+    if now < nextSwing then return end
+    nextSwing = now + C.cooldown
+
     equipOnce()
     local ch = LP.Character
     if ch then
@@ -309,17 +313,14 @@ local function swing(part)
             end)
         end
     end
+
     pcall(function()
         local vp = Cam.ViewportSize
         VU:CaptureController()
         VU:ClickButton1(Vector2.new(vp.X / 2, vp.Y / 2))
     end)
-    pcall(function()
-        if mouse1click then mouse1click() end
-    end)
 end
 
--- Kamera przez mousemoverel (aktualizuje CameraModule -> brak snapnięcia po wyłączeniu)
 local function aimCameraMousemove(part, smooth)
     local camCF = Cam.CFrame
     local toT = part.Position - camCF.Position
@@ -328,16 +329,13 @@ local function aimCameraMousemove(part, smooth)
     local rx = dir:Dot(camCF.RightVector)
     local uy = dir:Dot(camCF.UpVector)
     local fw = dir:Dot(camCF.LookVector)
-
     if fw > 0.995 then return end
-
     local k = 900 * smooth
     pcall(function()
         mousemoverel(rx * k, -uy * k)
     end)
 end
 
--- Chodzenie i obrót całego ciała przez Humanoid (z wyłączonym PlayerModule)
 local function bodyChase(part, dt)
     pcall(function()
         local ch = LP.Character
@@ -363,7 +361,6 @@ local function bodyChase(part, dt)
             end
         else
             hum:Move(Vector3.zero, false)
-            -- gdy blisko, obróć korpus w stronę celu (AutoRotate nie kręci przy Move=0)
             pcall(function()
                 root.CFrame = CFrame.lookAt(root.Position, Vector3.new(part.Position.X, root.Position.Y, part.Position.Z))
             end)
@@ -371,7 +368,6 @@ local function bodyChase(part, dt)
     end)
 end
 
--- RenderStep: ESP + wybór celu + celowanie kamerą
 RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function(dt)
     pcall(function()
         local myPos = (getRoot(LP) and getRoot(LP).Position) or Cam.CFrame.Position
@@ -426,7 +422,6 @@ RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function
     tl.Text = "target: " .. (tgt and tgt.Name or "none")
 end)
 
--- Stepped: chodzenie całego ciała i bicie (po PlayerModule)
 RS.Stepped:Connect(function(dt)
     if not C.on then
         setCtrl(false)
@@ -443,11 +438,7 @@ RS.Stepped:Connect(function(dt)
         local d = (part.Position - root.Position).Magnitude
         bodyChase(part, dt)
         if d <= C.atk then
-            local now = tick()
-            if now - lastAtk >= 1 / math.max(C.cps, 1) then
-                lastAtk = now
-                swing(part)
-            end
+            swingOnce(part)
         end
     end
 end)
@@ -472,4 +463,4 @@ WS:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Cam = WS.CurrentCamera
 end)
 
-print("✅ V53 2027 LOADED OK")
+print("✅ V54 2027 LOADED OK")

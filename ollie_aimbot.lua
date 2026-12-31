@@ -1,8 +1,10 @@
+-- olliE Aura 2027 v46 — zero blur, mousemoverel aim, auto-follow, auto-hit
 print("✅ V46 2027 START")
 local P = game:GetService("Players")
 local RS = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local WS = game:GetService("Workspace")
+local VU = game:GetService("VirtualUser")
 local LP = P.LocalPlayer
 local Cam = WS.CurrentCamera
 
@@ -15,19 +17,10 @@ for _, c in ipairs(pg:GetChildren()) do
     if c:IsA("ScreenGui") then pcall(function() c:Destroy() end) end
 end
 
--- remove any leftover blur from other scripts
-pcall(function()
-    local L = game:GetService("Lighting")
-    for _, e in ipairs(L:GetChildren()) do
-        if e:IsA("BlurEffect") then e:Destroy() end
-    end
-end)
-
-local C = { on = true, range = 220, atk = 11, cps = 4, follow = true, speed = 26, esp = true }
+local C = { on = true, range = 300, atk = 14, cps = 3, follow = true, speed = 34, esp = true }
 local tgt = nil
 local lastAtk = 0
-local oldSpd = nil
-local oldJmp = nil
+local oldSpd, oldJmp = nil, nil
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "olliE_2027_v46"
@@ -37,15 +30,15 @@ gui.DisplayOrder = 999
 gui.Parent = pg
 
 local panel = Instance.new("Frame")
-panel.Size = UDim2.new(0, 250, 0, 148)
-panel.Position = UDim2.new(0.5, -125, 0, 48)
-panel.BackgroundColor3 = Color3.fromRGB(12, 12, 20)
+panel.Size = UDim2.new(0, 260, 0, 140)
+panel.Position = UDim2.new(0.5, -130, 0, 60)
+panel.BackgroundColor3 = Color3.fromRGB(14, 14, 24)
 panel.BorderSizePixel = 0
 panel.Active = true
 panel.Draggable = true
 panel.Parent = gui
 local pc = Instance.new("UICorner")
-pc.CornerRadius = UDim.new(0, 12)
+pc.CornerRadius = UDim.new(0, 14)
 pc.Parent = panel
 local ps = Instance.new("UIStroke")
 ps.Color = Color3.fromRGB(255, 200, 60)
@@ -83,52 +76,9 @@ tl.Font = Enum.Font.GothamBold
 tl.TextSize = 12
 tl.Parent = panel
 
-local function mkBtn(text, x, y, w, color, cb)
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(0, w, 0, 24)
-    b.Position = UDim2.new(0, x, 0, y)
-    b.BackgroundColor3 = color
-    b.BorderSizePixel = 0
-    b.Text = text
-    b.TextColor3 = Color3.new(1, 1, 1)
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 11
-    b.Parent = panel
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 6)
-    c.Parent = b
-    b.MouseButton1Click:Connect(cb)
-    return b
-end
-
-local auraBtn
-auraBtn = mkBtn("AURA: ON", 12, 78, 110, Color3.fromRGB(0, 160, 80), function()
-    C.on = not C.on
-    auraBtn.Text = C.on and "AURA: ON" or "AURA: OFF"
-    auraBtn.BackgroundColor3 = C.on and Color3.fromRGB(0, 160, 80) or Color3.fromRGB(180, 40, 50)
-    if not C.on then
-        tgt = nil
-        pcall(function()
-            local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-            if h then
-                h.AutoRotate = true
-                if oldSpd then h.WalkSpeed = oldSpd; oldSpd = nil end
-                if oldJmp then h.JumpPower = oldJmp; oldJmp = nil end
-            end
-        end)
-    end
-end)
-
-local followBtn
-followBtn = mkBtn("FOLLOW: ON", 128, 78, 110, Color3.fromRGB(0, 140, 75), function()
-    C.follow = not C.follow
-    followBtn.Text = "FOLLOW: " .. (C.follow and "ON" or "OFF")
-    followBtn.BackgroundColor3 = C.follow and Color3.fromRGB(0, 140, 75) or Color3.fromRGB(70, 70, 90)
-end)
-
 local ny = Instance.new("TextLabel")
 ny.Size = UDim2.new(1, -20, 0, 20)
-ny.Position = UDim2.new(0, 10, 0, 108)
+ny.Position = UDim2.new(0, 10, 0, 92)
 ny.BackgroundTransparency = 1
 ny.Text = "🎊 HAPPY NEW YEAR 2027 🎊"
 ny.TextColor3 = Color3.fromRGB(255, 190, 60)
@@ -138,18 +88,16 @@ ny.TextXAlignment = Enum.TextXAlignment.Center
 ny.Parent = panel
 
 local hint = Instance.new("TextLabel")
-hint.Size = UDim2.new(1, -20, 0, 14)
-hint.Position = UDim2.new(0, 10, 0, 130)
+hint.Size = UDim2.new(1, -20, 0, 16)
+hint.Position = UDim2.new(0, 10, 0, 116)
 hint.BackgroundTransparency = 1
-hint.Text = "V = aura  |  Tab = hide"
+hint.Text = "V = aura ON/OFF  |  Tab = hide"
 hint.TextColor3 = Color3.fromRGB(150, 150, 180)
 hint.Font = Enum.Font.Gotham
 hint.TextSize = 10
 hint.Parent = panel
 
--- ESP
 local esp = {}
-
 local function mkESP(p)
     if p == LP then return end
     local b = Instance.new("Frame")
@@ -231,18 +179,29 @@ local function pickTarget()
     return best
 end
 
-local function swingMinecraft(dist)
+local function aimMouse(part)
+    local sp, ok = Cam:WorldToViewportPoint(part.Position)
+    if not ok then return end
+    local sc = Cam.ViewportSize / 2
+    local dx = (sp.X - sc.X) * 0.4
+    local dy = (sp.Y - sc.Y) * 0.4
+    if math.abs(dx) > 0.5 or math.abs(dy) > 0.5 then
+        pcall(function() mousemoverel(dx, dy) end)
+    end
+end
+
+local function swing(dist)
     if dist > C.atk then return end
     local now = tick()
-    if now - lastAtk < (1 / C.cps) then return end
+    if now - lastAtk < 1 / C.cps then return end
     lastAtk = now
-
     local ch = LP.Character
     if not ch then return end
     local tool = ch:FindFirstChildOfClass("Tool")
     if tool then
         pcall(function() tool:Activate() end)
     end
+    pcall(function() mouse1click() end)
 end
 
 local function chase(p)
@@ -256,13 +215,12 @@ local function chase(p)
         local diff = tr.Position - root.Position
         local flat = Vector3.new(diff.X, 0, diff.Z)
         local d = flat.Magnitude
-
         if C.follow then
             if not oldSpd then oldSpd = hum.WalkSpeed end
             if not oldJmp then oldJmp = hum.JumpPower end
             hum.WalkSpeed = C.speed
-            hum.JumpPower = 45
-            if d > C.atk * 0.6 then
+            hum.JumpPower = 50
+            if d > C.atk * 0.7 then
                 hum:Move(flat.Unit, false)
                 if diff.Y > 2.5 and hum.FloorMaterial ~= Enum.Material.Air then
                     hum.Jump = true
@@ -318,10 +276,9 @@ RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function
             local part = getPart(tgt)
             local root = getRoot(LP)
             if part and root then
-                local goal = CFrame.lookAt(Cam.CFrame.Position, part.Position)
-                Cam.CFrame = Cam.CFrame:Lerp(goal, 0.25)
+                aimMouse(part)
                 local d = (part.Position - root.Position).Magnitude
-                swingMinecraft(d)
+                swing(d)
                 chase(tgt)
             end
         end
@@ -335,8 +292,6 @@ UIS.InputBegan:Connect(function(inp, gp)
     if gp then return end
     if inp.KeyCode == Enum.KeyCode.V then
         C.on = not C.on
-        auraBtn.Text = C.on and "AURA: ON" or "AURA: OFF"
-        auraBtn.BackgroundColor3 = C.on and Color3.fromRGB(0, 160, 80) or Color3.fromRGB(180, 40, 50)
         if not C.on then
             tgt = nil
             pcall(function()

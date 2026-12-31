@@ -1,4 +1,4 @@
-print("✅ V47 2027 START")
+print("✅ V48 2027 START")
 local P = game:GetService("Players")
 local RS = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -6,59 +6,62 @@ local WS = game:GetService("Workspace")
 local LP = P.LocalPlayer
 local Cam = WS.CurrentCamera
 
--- unbind starych loopów
 pcall(function() RS:UnbindFromRenderStep("olliE_Aura") end)
 pcall(function() RS:UnbindFromRenderStep("olliE_AuraLoop") end)
 pcall(function() RS:UnbindFromRenderStep("olliE_KillAuraLoop") end)
 pcall(function() RS:UnbindFromRenderStep("olliE_AimbotLoop") end)
 
--- usuń blur z Lighting
+-- usuń blur
 pcall(function()
     for _, c in ipairs(game:GetService("Lighting"):GetChildren()) do
         if c:IsA("BlurEffect") then c:Destroy() end
     end
 end)
 
--- przywróć CoreGui (eq / pasek życia / lista graczy)
+-- przywróć CoreGui / eq / myszkę
 pcall(function()
     local sg = game:GetService("StarterGui")
     sg:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
     sg:SetCoreGuiEnabled(Enum.CoreGuiType.Health, true)
     sg:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true)
 end)
-
--- przywróć myszkę
 pcall(function()
     UIS.MouseBehavior = Enum.MouseBehavior.Default
     UIS.MouseIconEnabled = true
 end)
 
--- usuwaj TYLKO stare GUI olliE/aura/2027, nie ruszaj gry
+-- usuń tylko stare GUI olliE/aura/2027 (NIE wszystkie ScreenGui!)
 local pg = LP:WaitForChild("PlayerGui")
 for _, c in ipairs(pg:GetChildren()) do
     if c:IsA("ScreenGui") then
         local n = c.Name:lower()
-        if n:find("olli") or n:find("aura") or n:find("2027") or n:find("v43") or n:find("v44") or n:find("v45") or n:find("v46") then
+        if n:find("olli") or n:find("aura") or n:find("2027") or n:find("v4") then
             pcall(function() c:Destroy() end)
         end
     end
 end
-pcall(function()
-    local cg = game:GetService("CoreGui")
-    for _, c in ipairs(cg:GetChildren()) do
-        local n = c.Name:lower()
-        if n:find("olli") or n:find("aura") or n:find("2027") then
-            pcall(function() c:Destroy() end)
-        end
-    end
-end)
 
-local C = { on = true, range = 220, atk = 12, cps = 3, follow = true, speed = 26, esp = true }
-local tgt, lastAtk, lastEquip, oldSpd, oldJmp = nil, 0, 0, nil, nil
+local C = {
+    on = true,
+    range = 240,
+    atk = 12,
+    cps = 3,
+    follow = true,
+    speed = 36,
+    jump = true,
+    esp = true,
+}
+local tgt = nil
+local lastAtk = 0
+local lastEquip = 0
+local oldSpd = nil
+local oldJmp = nil
+local controlsOff = false
+local oldAutoRotate = nil
 
 -- GUI 2027
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_2027_v47"
+gui.Name = "olliE_2027_v48"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
@@ -261,7 +264,19 @@ local function pickTarget()
     return best
 end
 
--- delikatne auto-equip tylko raz na sekundę, bez czyszczenia eq
+local function disableControls(off)
+    if off == controlsOff then return end
+    controlsOff = off
+    pcall(function()
+        local ps = LP:FindFirstChild("PlayerScripts")
+        if ps and ps:FindFirstChild("PlayerModule") then
+            local pm = require(ps.PlayerModule)
+            local ctrls = pm:GetControls()
+            if off then ctrls:Disable() else ctrls:Enable() end
+        end
+    end)
+end
+
 local function equipOnce()
     local ch = LP.Character
     if not ch then return end
@@ -280,7 +295,6 @@ local function equipOnce()
     end
 end
 
--- Minecraft-style swing: tylko tool:Activate() z cooldownem
 local function swing(dist)
     if dist > C.atk then return end
     local now = tick()
@@ -295,6 +309,7 @@ local function swing(dist)
     end
 end
 
+-- CHODZENIE CAŁYM CIAŁEM ZA GRACZEM
 local function chase(p)
     pcall(function()
         local ch = LP.Character
@@ -312,14 +327,25 @@ local function chase(p)
             if not oldSpd then oldSpd = hum.WalkSpeed end
             if not oldJmp then oldJmp = hum.JumpPower end
             hum.WalkSpeed = C.speed
-            hum.JumpPower = 45
-            if d > C.atk * 0.65 then
+            hum.JumpPower = 48
+            if oldAutoRotate == nil then oldAutoRotate = hum.AutoRotate end
+            hum.AutoRotate = false
+
+            if d > C.atk * 0.6 then
+                -- idziemy w kierunku gracza + obrót ciałem w jego stronę
                 hum:Move(flat.Unit, false)
+                root.CFrame = CFrame.lookAt(root.Position, root.Position + flat.Unit)
+
+                -- przeskok nad przeszkodą / wyższy poziom
                 if diff.Y > 2.5 and hum.FloorMaterial ~= Enum.Material.Air then
                     hum.Jump = true
                 end
             else
+                -- jesteśmy blisko: stój i patrz na cel
                 hum:Move(Vector3.zero, false)
+                if flat.Magnitude > 0.01 then
+                    root.CFrame = CFrame.lookAt(root.Position, root.Position + flat.Unit)
+                end
             end
         end
     end)
@@ -357,10 +383,26 @@ RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function
     end)
 
     if not C.on then
+        disableControls(false)
+        pcall(function()
+            local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+            if h then
+                h.AutoRotate = true
+                if oldSpd then h.WalkSpeed = oldSpd; oldSpd = nil end
+                if oldJmp then h.JumpPower = oldJmp; oldJmp = nil end
+            end
+        end)
         st.Text = "IDLE"
         st.TextColor3 = Color3.fromRGB(180, 180, 210)
         tl.Text = "target: none"
         return
+    end
+
+    -- wyłącz domyślny kontroler chodu, żeby Humanoid:Move naprawdę prowadził postać
+    if C.follow then
+        disableControls(true)
+    else
+        disableControls(false)
     end
 
     pcall(function()
@@ -370,7 +412,6 @@ RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function
             local part = getPart(tgt)
             local root = getRoot(LP)
             if part and root then
-                -- Kamera Custom, bez Scriptable: tylko lookAt na Camera+1
                 Cam.CFrame = CFrame.lookAt(Cam.CFrame.Position, part.Position)
                 local d = (part.Position - root.Position).Magnitude
                 swing(d)
@@ -392,6 +433,7 @@ UIS.InputBegan:Connect(function(inp, gp)
         auraBtn.BackgroundColor3 = C.on and Color3.fromRGB(0, 160, 80) or Color3.fromRGB(180, 40, 50)
         if not C.on then
             tgt = nil
+            disableControls(false)
             pcall(function()
                 local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
                 if h then
@@ -410,4 +452,4 @@ WS:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Cam = WS.CurrentCamera
 end)
 
-print("✅ V47 2027 LOADED OK")
+print("✅ V48 2027 LOADED OK")

@@ -1,10 +1,12 @@
-print("✅ V51 2027 START")
+print("✅ V52 2027 START")
+
 local P = game:GetService("Players")
 local RS = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local WS = game:GetService("Workspace")
 local VU = game:GetService("VirtualUser")
 local SG = game:GetService("StarterGui")
+local Lighting = game:GetService("Lighting")
 local LP = P.LocalPlayer
 local Cam = WS.CurrentCamera
 
@@ -12,14 +14,21 @@ for _, n in ipairs({"olliE_Aura","olliE_AuraLoop","olliE_KillAuraLoop","olliE_Ai
     pcall(function() RS:UnbindFromRenderStep(n) end)
 end
 
--- usuń blur
+-- usuń blur i blokuj nowym
 pcall(function()
-    for _, c in ipairs(game:GetService("Lighting"):GetChildren()) do
+    for _, c in ipairs(Lighting:GetChildren()) do
         if c:IsA("BlurEffect") then c:Destroy() end
     end
+    Lighting.ChildAdded:Connect(function(c)
+        if c:IsA("BlurEffect") then
+            task.defer(function()
+                if c and c.Parent then pcall(function() c:Destroy() end) end
+            end)
+        end
+    end)
 end)
 
--- eq / core gui
+-- eq / pasek życia / lista graczy włączone
 pcall(function()
     SG:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
     SG:SetCoreGuiEnabled(Enum.CoreGuiType.Health, true)
@@ -30,7 +39,7 @@ pcall(function()
     UIS.MouseIconEnabled = true
 end)
 
--- usuń tylko nasze stare gui
+-- usuń TYLKO nasze stare GUI
 local pg = LP:WaitForChild("PlayerGui")
 for _, c in ipairs(pg:GetChildren()) do
     if c:IsA("ScreenGui") then
@@ -41,12 +50,14 @@ for _, c in ipairs(pg:GetChildren()) do
     end
 end
 
-local C = { on = true, range = 240, atk = 12, cps = 4, follow = true, speed = 28, esp = true }
-local tgt, lastAtk, lastEquip, oldSpd = nil, 0, 0, nil
+local C = { on = true, range = 150, atk = 14, cps = 4, follow = true, speed = 28, esp = true }
+local tgt = nil
+local lastAtk = 0
+local oldSpd = nil
 
 -- GUI 2027
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_2027_v51"
+gui.Name = "olliE_2027_v52"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
@@ -117,6 +128,19 @@ local function mkBtn(text, x, y, w, color, cb)
     return b
 end
 
+local function restoreChar()
+    pcall(function()
+        local ch = LP.Character
+        if ch then
+            local hum = ch:FindFirstChildOfClass("Humanoid")
+            if hum then
+                hum.AutoRotate = true
+                if oldSpd then hum.WalkSpeed = oldSpd; oldSpd = nil end
+            end
+        end
+    end)
+end
+
 local auraBtn
 auraBtn = mkBtn("AURA: ON", 12, 76, 118, Color3.fromRGB(0, 160, 80), function()
     C.on = not C.on
@@ -124,13 +148,7 @@ auraBtn = mkBtn("AURA: ON", 12, 76, 118, Color3.fromRGB(0, 160, 80), function()
     auraBtn.BackgroundColor3 = C.on and Color3.fromRGB(0, 160, 80) or Color3.fromRGB(180, 40, 50)
     if not C.on then
         tgt = nil
-        pcall(function()
-            local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-            if h then
-                h.AutoRotate = true
-                if oldSpd then h.WalkSpeed = oldSpd; oldSpd = nil end
-            end
-        end)
+        restoreChar()
     end
 end)
 
@@ -229,18 +247,15 @@ end
 local function pickTarget()
     local mr = getRoot(LP)
     local orig = mr and mr.Position or Cam.CFrame.Position
-    local sc = Cam.ViewportSize / 2
-    local best, bs = nil, math.huge
+    local best, bd = nil, C.range
     for _, p in ipairs(P:GetPlayers()) do
         if isValid(p) then
             local part = getPart(p)
             if part then
                 local d = (part.Position - orig).Magnitude
-                if d >= 1 and d <= C.range then
-                    local sp, ok = Cam:WorldToViewportPoint(part.Position)
-                    local cd = ok and math.sqrt((sp.X - sc.X)^2 + (sp.Y - sc.Y)^2) or 3000
-                    local score = d * 0.4 + cd * 1.4 + (ok and 0 or 500)
-                    if score < bs then bs = score; best = p end
+                if d >= 1 and d <= bd then
+                    bd = d
+                    best = p
                 end
             end
         end
@@ -248,78 +263,79 @@ local function pickTarget()
     return best
 end
 
-local function equipOnce()
-    local ch = LP.Character
-    if not ch then return end
-    if ch:FindFirstChildOfClass("Tool") then return end
-    local now = tick()
-    if now - lastEquip < 1 then return end
-    lastEquip = now
-    local bp = LP:FindFirstChildOfClass("Backpack")
-    if bp then
-        for _, item in ipairs(bp:GetChildren()) do
-            if item:IsA("Tool") then
-                pcall(function() ch.Humanoid:EquipTool(item) end)
-                break
-            end
-        end
-    end
-end
-
-local function attack(part, dist)
-    if dist > C.atk then return end
-    local now = tick()
-    if now - lastAtk < 1 / math.max(C.cps, 1) then return end
-    lastAtk = now
-    equipOnce()
+-- PRAWDZIWY SWING: click + tool activate, bez ruszania eq
+local function swing(part)
     local ch = LP.Character
     if ch then
         local tool = ch:FindFirstChildOfClass("Tool")
         if tool then
-            tool.Enabled = true
-            pcall(function() tool:Activate() end)
+            pcall(function()
+                tool.Enabled = true
+                tool:Activate()
+            end)
         end
     end
+
+    -- klik w ekranowy punkt celu, a jak poza ekranem to w środek
     pcall(function()
         local vp = Cam.ViewportSize
-        local sp, ok = Cam:WorldToViewportPoint(part.Position)
-        local pos = ok and Vector2.new(sp.X, sp.Y) or Vector2.new(vp.X / 2, vp.Y / 2)
+        local sp, on = Cam:WorldToViewportPoint(part.Position)
+        local pos = on and Vector2.new(sp.X, sp.Y) or Vector2.new(vp.X / 2, vp.Y / 2)
         VU:CaptureController()
         VU:ClickButton1(pos)
     end)
-    pcall(function() if mouse1click then mouse1click() end end)
+
+    pcall(function()
+        if mouse1click then mouse1click() end
+    end)
+    pcall(function()
+        if mouse1press and mouse1release then
+            mouse1press()
+            task.wait(0.03)
+            mouse1release()
+        end
+    end)
 end
 
--- Główny ruch ciała: root.CFrame krok w stronę celu + Move
-local function stepBody(part, root, hum, dt)
-    if not C.follow then return end
-    local diff = part.Position - root.Position
-    local flat = Vector3.new(diff.X, 0, diff.Z)
-    local d = flat.Magnitude
-    if d < 0.05 then return end
-    local dir = flat.Unit
+-- Ruch całego ciała + obrót w stronę gracza, BEZ dotykania kamery
+local function bodyChase(targetPlayer, part, dt)
+    pcall(function()
+        local ch = LP.Character
+        if not ch then return end
+        local root = ch:FindFirstChild("HumanoidRootPart")
+        local hum = ch:FindFirstChildOfClass("Humanoid")
+        if not root or not hum then return end
 
-    if not oldSpd then oldSpd = hum.WalkSpeed end
-    hum.WalkSpeed = C.speed
+        local diff = part.Position - root.Position
+        local flat = Vector3.new(diff.X, 0, diff.Z)
+        local d = flat.Magnitude
+        if d < 0.01 then return end
+        local dir = flat.Unit
 
-    if d > C.atk * 0.55 then
-        local step = math.min(C.speed * dt, d - C.atk * 0.45)
-        if step > 0 then
-            local newPos = root.Position + dir * step
-            root.CFrame = CFrame.lookAt(newPos, newPos + dir)
-        end
-        hum:Move(dir, false)
-        if diff.Y > 2.5 and hum.FloorMaterial ~= Enum.Material.Air then
-            hum.Jump = true
-        end
-    else
+        -- obrót tylko korpusu (główka/mysz wolna)
+        hum.AutoRotate = false
         root.CFrame = CFrame.lookAt(root.Position, root.Position + dir)
-        hum:Move(Vector3.zero, false)
-    end
-    hum.AutoRotate = false
+
+        if C.follow then
+            if not oldSpd then oldSpd = hum.WalkSpeed end
+            hum.WalkSpeed = C.speed
+            if d > C.atk * 0.6 then
+                hum:Move(dir, false)
+                if diff.Y > 2.5 and hum.FloorMaterial ~= Enum.Material.Air then
+                    hum.Jump = true
+                end
+            else
+                hum:Move(Vector3.zero, false)
+            end
+        else
+            hum:Move(Vector3.zero, false)
+        end
+    end)
 end
 
-RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function(dt)
+-- Główna pętla w Stepped (po kontrolerze, przed fizyką) — nie rusza kamery!
+RS.Stepped:Connect(function(dt)
+    -- ESP
     pcall(function()
         local myPos = (getRoot(LP) and getRoot(LP).Position) or Cam.CFrame.Position
         for p, e in pairs(esp) do
@@ -363,12 +379,16 @@ RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function
         if tgt then
             local part = getPart(tgt)
             local root = getRoot(LP)
-            local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-            if part and root and hum then
-                Cam.CFrame = CFrame.lookAt(Cam.CFrame.Position, part.Position)
+            if part and root then
                 local d = (part.Position - root.Position).Magnitude
-                stepBody(part, root, hum, dt)
-                attack(part, d)
+                bodyChase(tgt, part, dt)
+                if d <= C.atk then
+                    local now = tick()
+                    if now - lastAtk >= 1 / math.max(C.cps, 1) then
+                        lastAtk = now
+                        swing(part)
+                    end
+                end
             end
         end
     end)
@@ -386,13 +406,7 @@ UIS.InputBegan:Connect(function(inp, gp)
         auraBtn.BackgroundColor3 = C.on and Color3.fromRGB(0, 160, 80) or Color3.fromRGB(180, 40, 50)
         if not C.on then
             tgt = nil
-            pcall(function()
-                local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-                if h then
-                    h.AutoRotate = true
-                    if oldSpd then h.WalkSpeed = oldSpd; oldSpd = nil end
-                end
-            end)
+            restoreChar()
         end
     elseif inp.KeyCode == Enum.KeyCode.Tab then
         gui.Enabled = not gui.Enabled
@@ -403,4 +417,4 @@ WS:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Cam = WS.CurrentCamera
 end)
 
-print("✅ V51 2027 LOADED OK")
+print("✅ V52 2027 LOADED OK")

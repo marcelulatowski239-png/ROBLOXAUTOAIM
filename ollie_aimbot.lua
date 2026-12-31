@@ -1,36 +1,28 @@
-print("✅ V48 2027 START")
+print("✅ V49 2027 START")
 local P = game:GetService("Players")
 local RS = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local WS = game:GetService("Workspace")
-local SG = game:GetService("StarterGui")
+local VU = game:GetService("VirtualUser")
 local LP = P.LocalPlayer
 local Cam = WS.CurrentCamera
 
-pcall(function() RS:UnbindFromRenderStep("olliE_Aura") end)
-pcall(function() RS:UnbindFromRenderStep("olliE_AuraLoop") end)
-pcall(function() RS:UnbindFromRenderStep("olliE_KillAuraLoop") end)
-pcall(function() RS:UnbindFromRenderStep("olliE_AimbotLoop") end)
+for _, name in ipairs({"olliE_Aura","olliE_AuraLoop","olliE_KillAuraLoop","olliE_AimbotLoop"}) do
+    pcall(function() RS:UnbindFromRenderStep(name) end)
+end
 
--- no blur
+-- release W / blur off / wipe only own guis
+pcall(function()
+    VU:CaptureController()
+    VU:SendKeyEvent(Enum.KeyCode.W, false)
+    VU:SendKeyEvent(Enum.KeyCode.Space, false)
+end)
 pcall(function()
     for _, c in ipairs(game:GetService("Lighting"):GetChildren()) do
         if c:IsA("BlurEffect") then c:Destroy() end
     end
 end)
 
--- eq & core ui safe
-pcall(function()
-    SG:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
-    SG:SetCoreGuiEnabled(Enum.CoreGuiType.Health, true)
-    SG:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true)
-end)
-pcall(function()
-    UIS.MouseBehavior = Enum.MouseBehavior.Default
-    UIS.MouseIconEnabled = true
-end)
-
--- wipe only olli/aura/2027 guis
 local pg = LP:WaitForChild("PlayerGui")
 for _, c in ipairs(pg:GetChildren()) do
     if c:IsA("ScreenGui") then
@@ -41,18 +33,28 @@ for _, c in ipairs(pg:GetChildren()) do
     end
 end
 
-local C = { on = true, range = 240, atk = 13, cps = 3, follow = true, speed = 28, esp = true }
-local tgt, lastAtk, lastEquip, oldSpd, oldJmp, ctrlOff = nil, 0, 0, nil, nil, false
+local C = { on = true, range = 250, atk = 12, cps = 4, follow = true, speed = 28, jump = true, esp = true }
+local tgt = nil
+local lastAtk = 0
+local lastJump = 0
+local wHeld = false
+local oldSpd = nil
+local oldJmp = nil
+local ctrlDisabled = false
+local useFallback = false
+local stuckPos = nil
+local stuckTime = 0
 
+-- GUI 2027
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_2027_v48"
+gui.Name = "olliE_2027_v49"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
 gui.Parent = pg
 
 local panel = Instance.new("Frame")
-panel.Size = UDim2.new(0, 260, 0, 165)
+panel.Size = UDim2.new(0, 260, 0, 168)
 panel.Position = UDim2.new(0.5, -130, 0, 50)
 panel.BackgroundColor3 = Color3.fromRGB(14, 14, 24)
 panel.BorderSizePixel = 0
@@ -116,15 +118,50 @@ local function mkBtn(text, x, y, w, color, cb)
     return b
 end
 
-local function setCtrl(off)
-    if off == ctrlOff then return end
-    ctrlOff = off
+local function extKey(code, down)
     pcall(function()
-        local psMod = LP:FindFirstChild("PlayerScripts")
-        if psMod and psMod:FindFirstChild("PlayerModule") then
-            local pm = require(psMod.PlayerModule)
-            local controls = pm:GetControls()
-            if off then controls:Disable() else controls:Enable() end
+        if down then
+            if keydown then keydown(code) end
+        else
+            if keyup then keyup(code) end
+        end
+    end)
+end
+
+local function pressW(down)
+    if down == wHeld then return end
+    wHeld = down
+    pcall(function()
+        VU:CaptureController()
+        VU:SendKeyEvent(Enum.KeyCode.W, down)
+    end)
+    extKey(0x57, down)
+end
+
+local function doJump()
+    local now = tick()
+    if now - lastJump < 0.7 then return end
+    lastJump = now
+    pcall(function()
+        VU:CaptureController()
+        VU:SendKeyEvent(Enum.KeyCode.Space, true)
+    end)
+    extKey(0x20, true)
+    task.delay(0.08, function()
+        pcall(function() VU:SendKeyEvent(Enum.KeyCode.Space, false) end)
+        extKey(0x20, false)
+    end)
+end
+
+local function disableControls(dis)
+    if dis == ctrlDisabled then return end
+    ctrlDisabled = dis
+    pcall(function()
+        local psm = LP:FindFirstChild("PlayerScripts")
+        if psm and psm:FindFirstChild("PlayerModule") then
+            local pm = require(psm.PlayerModule)
+            local ctr = pm:GetControls()
+            if dis then ctr:Disable() else ctr:Enable() end
         end
     end)
 end
@@ -143,16 +180,19 @@ local function restoreChar()
     end)
 end
 
+local function stopAll()
+    pressW(false)
+    disableControls(false)
+    useFallback = false
+    restoreChar()
+end
+
 local auraBtn
 auraBtn = mkBtn("AURA: ON", 12, 76, 118, Color3.fromRGB(0, 160, 80), function()
     C.on = not C.on
     auraBtn.Text = C.on and "AURA: ON" or "AURA: OFF"
     auraBtn.BackgroundColor3 = C.on and Color3.fromRGB(0, 160, 80) or Color3.fromRGB(180, 40, 50)
-    if not C.on then
-        tgt = nil
-        setCtrl(false)
-        restoreChar()
-    end
+    if not C.on then tgt = nil; stopAll() end
 end)
 
 local followBtn
@@ -170,8 +210,8 @@ espBtn = mkBtn("ESP: ON", 12, 108, 118, Color3.fromRGB(0, 140, 75), function()
 end)
 
 local cpsBtn
-cpsBtn = mkBtn("CPS: 3", 138, 108, 118, Color3.fromRGB(70, 70, 120), function()
-    C.cps = (C.cps == 3) and 4 or 3
+cpsBtn = mkBtn("CPS: 4", 138, 108, 118, Color3.fromRGB(70, 70, 120), function()
+    C.cps = (C.cps == 4) and 6 or 4
     cpsBtn.Text = "CPS: " .. C.cps
 end)
 
@@ -186,6 +226,7 @@ ny.TextSize = 12
 ny.TextXAlignment = Enum.TextXAlignment.Center
 ny.Parent = panel
 
+-- ESP
 local esp = {}
 local function mkESP(p)
     if p == LP then return end
@@ -268,72 +309,87 @@ local function pickTarget()
     return best
 end
 
-local function equipOnce()
-    local ch = LP.Character
-    if not ch then return end
-    if ch:FindFirstChildOfClass("Tool") then return end
-    local now = tick()
-    if now - lastEquip < 1 then return end
-    lastEquip = now
-    local bp = LP:FindFirstChildOfClass("Backpack")
-    if bp then
-        for _, item in ipairs(bp:GetChildren()) do
-            if item:IsA("Tool") then
-                pcall(function() ch.Humanoid:EquipTool(item) end)
-                break
-            end
-        end
-    end
-end
-
-local function swing(dist)
+local function attack(part, dist)
     if dist > C.atk then return end
     local now = tick()
     if now - lastAtk < 1 / math.max(C.cps, 1) then return end
     lastAtk = now
-    equipOnce()
     local ch = LP.Character
-    if not ch then return end
-    local tool = ch:FindFirstChildOfClass("Tool")
-    if tool then
-        pcall(function() tool:Activate() end)
+    if ch then
+        local tool = ch:FindFirstChildOfClass("Tool")
+        if tool then pcall(function() tool:Activate() end) end
+    end
+    pcall(function()
+        local vp = Cam.ViewportSize
+        local sp, ok = Cam:WorldToViewportPoint(part.Position)
+        local pos = ok and Vector2.new(sp.X, sp.Y) or Vector2.new(vp.X / 2, vp.Y / 2)
+        VU:CaptureController()
+        VU:ClickButton1(pos)
+    end)
+    pcall(function() if mouse1click then mouse1click() end end)
+end
+
+local function updateChase(tgtPlayer, part, root, hum)
+    local diff = part.Position - root.Position
+    local flat = Vector3.new(diff.X, 0, diff.Z)
+    local d = diff.Magnitude
+    local flatD = flat.Magnitude
+    local inRange = d <= C.atk
+
+    if C.follow then
+        if not oldSpd then oldSpd = hum.WalkSpeed end
+        if not oldJmp then oldJmp = hum.JumpPower end
+        hum.WalkSpeed = C.speed
+        hum.AutoRotate = true
+
+        if not inRange then
+            pressW(true)
+            if C.jump and diff.Y > 2.5 and hum.FloorMaterial ~= Enum.Material.Air then
+                doJump()
+            end
+        else
+            pressW(false)
+        end
+
+        -- if W simulation is blocked and we're stuck, fallback to controls disabled + Move
+        local now = tick()
+        if not stuckPos then stuckPos = root.Position; stuckTime = now end
+        if now - stuckTime >= 0.5 then
+            if wHeld and flatD > C.atk * 0.8 and (root.Position - stuckPos).Magnitude < 1 then
+                useFallback = true
+            end
+            stuckPos = root.Position
+            stuckTime = now
+        end
+
+        if useFallback and not inRange then
+            disableControls(true)
+            hum:Move(flat.Unit, false)
+            if C.jump and diff.Y > 2.5 and hum.FloorMaterial ~= Enum.Material.Air then
+                hum.Jump = true
+            end
+        elseif ctrlDisabled and not useFallback then
+            disableControls(false)
+            hum:Move(Vector3.zero, false)
+        end
+    else
+        pressW(false)
+        if ctrlDisabled then disableControls(false) end
+    end
+
+    if inRange then
+        attack(part, d)
     end
 end
 
--- Całe ciało: Move + AutoRotate + kontrola wyłączona
-local function chaseBody(p)
-    pcall(function()
-        local ch = LP.Character
-        if not ch then return end
-        local root = ch:FindFirstChild("HumanoidRootPart")
-        local hum = ch:FindFirstChildOfClass("Humanoid")
-        local tr = getRoot(p)
-        if not root or not hum or not tr then return end
+LP.CharacterAdded:Connect(function()
+    pressW(false)
+    disableControls(false)
+    useFallback = false
+    oldSpd = nil
+    oldJmp = nil
+end)
 
-        local diff = tr.Position - root.Position
-        local flat = Vector3.new(diff.X, 0, diff.Z)
-        local d = flat.Magnitude
-
-        if C.follow then
-            if not oldSpd then oldSpd = hum.WalkSpeed end
-            if not oldJmp then oldJmp = hum.JumpPower end
-            hum.AutoRotate = true
-            hum.WalkSpeed = C.speed
-            hum.JumpPower = 45
-
-            if d > C.atk * 0.6 then
-                hum:Move(flat.Unit, false)
-                if diff.Y > 2.2 and hum.FloorMaterial ~= Enum.Material.Air then
-                    hum.Jump = true
-                end
-            else
-                hum:Move(Vector3.zero, false)
-            end
-        end
-    end)
-end
-
--- Camera lookAt w Camera+1
 RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function()
     pcall(function()
         local myPos = (getRoot(LP) and getRoot(LP).Position) or Cam.CFrame.Position
@@ -366,6 +422,7 @@ RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function
     end)
 
     if not C.on then
+        stopAll()
         st.Text = "IDLE"
         st.TextColor3 = Color3.fromRGB(180, 180, 210)
         tl.Text = "target: none"
@@ -378,11 +435,13 @@ RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function
         if tgt then
             local part = getPart(tgt)
             local root = getRoot(LP)
-            if part and root then
+            local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+            if part and root and hum then
                 Cam.CFrame = CFrame.lookAt(Cam.CFrame.Position, part.Position)
-                local d = (part.Position - root.Position).Magnitude
-                swing(d)
+                updateChase(tgt, part, root, hum)
             end
+        else
+            pressW(false)
         end
     end)
 
@@ -391,28 +450,13 @@ RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function
     tl.Text = "target: " .. (tgt and tgt.Name or "none")
 end)
 
--- Ruch całego ciała PO kontrolerze gracza (Stepped)
-RS.Stepped:Connect(function()
-    if not C.on then return end
-    if not tgt then
-        setCtrl(false)
-        return
-    end
-    setCtrl(true)
-    chaseBody(tgt)
-end)
-
 UIS.InputBegan:Connect(function(inp, gp)
     if gp then return end
     if inp.KeyCode == Enum.KeyCode.V then
         C.on = not C.on
         auraBtn.Text = C.on and "AURA: ON" or "AURA: OFF"
         auraBtn.BackgroundColor3 = C.on and Color3.fromRGB(0, 160, 80) or Color3.fromRGB(180, 40, 50)
-        if not C.on then
-            tgt = nil
-            setCtrl(false)
-            restoreChar()
-        end
+        if not C.on then tgt = nil; stopAll() end
     elseif inp.KeyCode == Enum.KeyCode.Tab then
         gui.Enabled = not gui.Enabled
     end
@@ -422,4 +466,4 @@ WS:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Cam = WS.CurrentCamera
 end)
 
-print("✅ V48 2027 LOADED OK")
+print("✅ V49 2027 LOADED OK")

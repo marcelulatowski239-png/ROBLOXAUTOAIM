@@ -1,4 +1,4 @@
--- olliE Roblox Aimbot v21 — chest lock, auto-attack, body yaw sync, Christmas GUI
+-- olliE Roblox Kill Aura v22 — auto swing, auto follow, head/body lock, Christmas GUI
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -10,14 +10,16 @@ local Camera = Workspace.CurrentCamera
 
 local CONFIG = {
     enabled = true,
-    aim_active = false,
-    auto_attack = true,
+    aura_active = false,
     esp_enabled = true,
-    fov = 180,
+    fov = 220,
     smooth = 0.5,
     prediction = 0.08,
     min_dist = 2,
-    max_dist = 800,
+    max_dist = 120,       -- kill aura reach for chasing
+    attack_range = 14,    -- studs: swing when within this
+    cps = 12,             -- clicks per second
+    follow = true,        -- walk toward target when out of range
     part = "HumanoidRootPart",
     team_check = true,
     aim_key = Enum.KeyCode.V,
@@ -35,14 +37,13 @@ local last_attack = 0
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aimbot_v21"
+gui.Name = "olliE_KillAura_v22"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.DisplayOrder = 999
 gui.Parent = gui_parent
 
--- FOV circle
 local fovCircle = Instance.new("Frame")
 fovCircle.Size = UDim2.new(0, CONFIG.fov * 2, 0, CONFIG.fov * 2)
 fovCircle.Position = UDim2.new(0.5, -CONFIG.fov, 0.5, -CONFIG.fov)
@@ -59,7 +60,6 @@ fovStroke.Thickness = 2
 fovStroke.Transparency = 0.25
 fovStroke.Parent = fovCircle
 
--- ESP storage
 local esp_boxes = {}
 local esp_labels = {}
 local esp_healths = {}
@@ -123,10 +123,9 @@ Players.PlayerRemoving:Connect(function(p)
     remove_esp(p)
 end)
 
--- Main panel
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 300, 0, 470)
-main.Position = UDim2.new(0.5, -150, 0.5, -235)
+main.Size = UDim2.new(0, 310, 0, 560)
+main.Position = UDim2.new(0.5, -155, 0.5, -280)
 main.BackgroundColor3 = Color3.fromRGB(250, 250, 252)
 main.BackgroundTransparency = 0.04
 main.BorderSizePixel = 0
@@ -165,7 +164,7 @@ topCorner.Parent = topBar
 for i = 1, 5 do
     local stripe = Instance.new("Frame")
     stripe.Size = UDim2.new(0, 16, 1, 0)
-    stripe.Position = UDim2.new(0, i * 50 - 20, 0, 0)
+    stripe.Position = UDim2.new(0, i * 52 - 20, 0, 0)
     stripe.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     stripe.BorderSizePixel = 0
     stripe.Parent = topBar
@@ -175,10 +174,10 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -70, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "🎄  olliE // aimbot v21  🎄"
+title.Text = "🎄  olliE // KILL AURA v22  🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
-title.TextSize = 15
+title.TextSize = 14
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = main
 
@@ -323,7 +322,7 @@ local function make_slider(label, y, min, max, default, is_float, callback)
     end)
 end
 
-make_slider("FOV", 112, 40, 600, CONFIG.fov, false, function(v)
+make_slider("FOV", 112, 40, 700, CONFIG.fov, false, function(v)
     CONFIG.fov = v
     fovCircle.Size = UDim2.new(0, v * 2, 0, v * 2)
     fovCircle.Position = UDim2.new(0.5, -v, 0.5, -v)
@@ -331,11 +330,14 @@ end)
 make_slider("SMOOTH", 158, 0.05, 1.0, CONFIG.smooth, true, function(v)
     CONFIG.smooth = v
 end)
-make_slider("PREDICT", 204, 0, 0.3, CONFIG.prediction, true, function(v)
-    CONFIG.prediction = v
-end)
-make_slider("RANGE", 250, 20, 1000, CONFIG.max_dist, false, function(v)
+make_slider("RANGE", 204, 10, 300, CONFIG.max_dist, false, function(v)
     CONFIG.max_dist = v
+end)
+make_slider("ATTACK RANGE", 250, 4, 30, CONFIG.attack_range, false, function(v)
+    CONFIG.attack_range = v
+end)
+make_slider("CPS", 296, 2, 30, CONFIG.cps, false, function(v)
+    CONFIG.cps = v
 end)
 
 local function make_toggle(label, y, default_on, callback)
@@ -385,13 +387,13 @@ local function make_toggle(label, y, default_on, callback)
     end)
 end
 
-make_toggle("AUTO ATTACK", 296, CONFIG.auto_attack, function(v) CONFIG.auto_attack = v end)
-make_toggle("ESP", 326, CONFIG.esp_enabled, function(v) CONFIG.esp_enabled = v end)
-make_toggle("TEAM CHECK", 356, CONFIG.team_check, function(v) CONFIG.team_check = v end)
+make_toggle("FOLLOW TARGET", 342, CONFIG.follow, function(v) CONFIG.follow = v end)
+make_toggle("ESP", 372, CONFIG.esp_enabled, function(v) CONFIG.esp_enabled = v end)
+make_toggle("TEAM CHECK", 402, CONFIG.team_check, function(v) CONFIG.team_check = v end)
 
 local partBtn = Instance.new("TextButton")
 partBtn.Size = UDim2.new(1, -36, 0, 26)
-partBtn.Position = UDim2.new(0, 18, 0, 388)
+partBtn.Position = UDim2.new(0, 18, 0, 434)
 partBtn.BackgroundColor3 = Color3.fromRGB(210, 40, 50)
 partBtn.Text = "TARGET: " .. CONFIG.part
 partBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -411,9 +413,9 @@ end)
 
 local footer = Instance.new("TextLabel")
 footer.Size = UDim2.new(1, -36, 0, 20)
-footer.Position = UDim2.new(0, 18, 0, 430)
+footer.Position = UDim2.new(0, 18, 0, 476)
 footer.BackgroundTransparency = 1
-footer.Text = "❄  V  aim  |  TAB  gui  ❄"
+footer.Text = "❄  V  kill aura  |  TAB  gui  ❄"
 footer.TextColor3 = Color3.fromRGB(160, 140, 160)
 footer.Font = Enum.Font.Gotham
 footer.TextSize = 11
@@ -421,10 +423,10 @@ footer.TextXAlignment = Enum.TextXAlignment.Center
 footer.Parent = main
 
 local openBtn = Instance.new("TextButton")
-openBtn.Size = UDim2.new(0, 130, 0, 34)
+openBtn.Size = UDim2.new(0, 150, 0, 34)
 openBtn.Position = UDim2.new(0, 20, 0, 20)
 openBtn.BackgroundColor3 = Color3.fromRGB(250, 250, 252)
-openBtn.Text = "🎄 OPEN GUI [TAB]"
+openBtn.Text = "🎄 OPEN AURA [TAB]"
 openBtn.TextColor3 = Color3.fromRGB(180, 25, 35)
 openBtn.Font = Enum.Font.GothamBold
 openBtn.TextSize = 12
@@ -470,7 +472,6 @@ end
 
 local function find_target()
     local cam_pos = Camera.CFrame.Position
-    local cam_look = Camera.CFrame.LookVector
     local screen_center = Camera.ViewportSize / 2
     local best_player, best_part, best_screen = nil, nil, nil
     local best_dist = CONFIG.fov
@@ -483,7 +484,6 @@ local function find_target()
         local to_target = world_pos - cam_pos
         local stud_dist = to_target.Magnitude
         if stud_dist < CONFIG.min_dist or stud_dist > CONFIG.max_dist then continue end
-        if cam_look:Dot(to_target.Unit) < -0.2 then continue end
         local screen_pos, on_screen = Camera:WorldToViewportPoint(world_pos)
         if not on_screen then continue end
         local dx = screen_pos.X - screen_center.X
@@ -549,39 +549,46 @@ local function aim_at(target_pos, target_player)
     end
 end
 
-local function apply_manual_movement()
-    local char = LocalPlayer.Character
-    if not char then return end
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    if not hum then return end
-
-    local fwd = (UserInputService:IsKeyDown(Enum.KeyCode.W) and 1 or 0)
-             - (UserInputService:IsKeyDown(Enum.KeyCode.S) and 1 or 0)
-    local side = (UserInputService:IsKeyDown(Enum.KeyCode.D) and 1 or 0)
-               - (UserInputService:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
-
-    if fwd == 0 and side == 0 then
-        hum:Move(Vector3.zero, false)
-        return
-    end
-
-    local cam_cf = Camera.CFrame
-    local flat_fwd = Vector3.new(cam_cf.LookVector.X, 0, cam_cf.LookVector.Z).Unit
-    local flat_right = Vector3.new(cam_cf.RightVector.X, 0, cam_cf.RightVector.Z).Unit
-    local dir = (flat_fwd * fwd + flat_right * side).Unit
-
-    hum:Move(dir, false)
-end
-
 local function auto_attack_tick()
-    if not CONFIG.auto_attack then return end
+    local interval = 1 / math.max(CONFIG.cps, 1)
     local now = tick()
-    if now - last_attack < 0.08 then return end
+    if now - last_attack < interval then return end
     last_attack = now
     pcall(function()
         VirtualUser:CaptureController()
         VirtualUser:ClickButton1(Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2))
     end)
+end
+
+local function follow_target(target_player)
+    if not CONFIG.follow then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not hum or not root then return end
+
+    local target_root = target_player.Character and target_player.Character:FindFirstChild("HumanoidRootPart")
+    if not target_root then return end
+
+    local diff = target_root.Position - root.Position
+    local flat = Vector3.new(diff.X, 0, diff.Z)
+    local dist = flat.Magnitude
+
+    if dist > CONFIG.attack_range * 0.75 then
+        local dir = flat.Unit
+        hum:Move(dir, false)
+
+        -- jump over gaps if small obstacle or player is higher
+        if target_root.Position.Y - root.Position.Y > 3 and hum.FloorMaterial ~= Enum.Material.Air then
+            hum.Jump = true
+        end
+    else
+        -- in range: keep facing target and swing
+        auto_attack_tick()
+        local look_dir = flat.Magnitude > 0.1 and flat.Unit or root.CFrame.LookVector
+        root.CFrame = CFrame.lookAt(root.Position, root.Position + look_dir)
+    end
 end
 
 local function restore_character()
@@ -598,7 +605,7 @@ local fps_accum = 0
 local fps_frames = 0
 local last_fps_time = tick()
 
-RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value + 1, function(dt)
+RunService:BindToRenderStep("olliE_KillAuraLoop", Enum.RenderPriority.Camera.Value + 1, function(dt)
     fps_accum += dt
     fps_frames += 1
     if tick() - last_fps_time >= 0.5 then
@@ -639,7 +646,7 @@ RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value
         end
     end
 
-    if not CONFIG.enabled or not CONFIG.aim_active then
+    if not CONFIG.enabled or not CONFIG.aura_active then
         set_scriptable(false)
         restore_character()
         current_target = nil
@@ -680,15 +687,13 @@ RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value
         if part then
             current_part = part
             aim_at(part.Position, current_target)
-            auto_attack_tick()
+            follow_target(current_target)
         end
     end
 
-    apply_manual_movement()
-
     fovCircle.Visible = true
     dot.BackgroundColor3 = Color3.fromRGB(0, 180, 90)
-    status.Text = "LOCKED"
+    status.Text = "KILL AURA ON"
     status.TextColor3 = Color3.fromRGB(0, 140, 70)
     targetLine.Text = "target: " .. (current_target and current_target.Name or "none")
 end)
@@ -696,14 +701,14 @@ end)
 UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
     if input.KeyCode == CONFIG.aim_key then
-        CONFIG.aim_active = not CONFIG.aim_active
-        if not CONFIG.aim_active then
+        CONFIG.aura_active = not CONFIG.aura_active
+        if not CONFIG.aura_active then
             current_target = nil
             current_part = nil
             set_scriptable(false)
             restore_character()
         end
-        print("[olliE] Aim:", CONFIG.aim_active and "ON" or "OFF")
+        print("[olliE] Kill Aura:", CONFIG.aura_active and "ON" or "OFF")
     elseif input.KeyCode == CONFIG.gui_key then
         local new_state = not main.Visible
         set_gui_visible(new_state)
@@ -715,4 +720,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Aimbot v21 loaded. V = aim, Tab = GUI.")
+print("[olliE] Kill Aura v22 loaded. V = toggle, Tab = GUI.")

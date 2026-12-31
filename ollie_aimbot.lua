@@ -1,9 +1,10 @@
--- olliE Roblox Kill Aura v22 — auto swing, auto follow, head/body lock, Christmas GUI
+-- olliE Roblox Kill Aura v23 — true auto-swing, auto-chase, lock-on, Christmas GUI
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local VirtualUser = game:GetService("VirtualUser")
+local StarterGui = game:GetService("StarterGui")
 
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
@@ -12,14 +13,14 @@ local CONFIG = {
     enabled = true,
     aura_active = false,
     esp_enabled = true,
-    fov = 220,
-    smooth = 0.5,
-    prediction = 0.08,
-    min_dist = 2,
-    max_dist = 120,       -- kill aura reach for chasing
-    attack_range = 14,    -- studs: swing when within this
-    cps = 12,             -- clicks per second
-    follow = true,        -- walk toward target when out of range
+    fov = 300,
+    smooth = 0.6,
+    prediction = 0.06,
+    min_dist = 1,
+    max_dist = 150,
+    attack_range = 16,
+    cps = 14,
+    follow = true,
     part = "HumanoidRootPart",
     team_check = true,
     aim_key = Enum.KeyCode.V,
@@ -33,11 +34,12 @@ local current_target = nil
 local current_part = nil
 local saved_camera_type = nil
 local last_attack = 0
+local controls_disabled = false
 
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_KillAura_v22"
+gui.Name = "olliE_KillAura_v23"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -174,10 +176,10 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -70, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "🎄  olliE // KILL AURA v22  🎄"
+title.Text = "🎄  olliE // KILL AURA v23  🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
-title.TextSize = 14
+title.TextSize = 13
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = main
 
@@ -471,32 +473,21 @@ local function is_valid_target(player)
 end
 
 local function find_target()
-    local cam_pos = Camera.CFrame.Position
-    local screen_center = Camera.ViewportSize / 2
-    local best_player, best_part, best_screen = nil, nil, nil
-    local best_dist = CONFIG.fov
+    local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    local origin = root and root.Position or Camera.CFrame.Position
+    local best_player, best_part, best_dist = nil, nil, CONFIG.max_dist
 
     for _, player in ipairs(Players:GetPlayers()) do
         if not is_valid_target(player) then continue end
         local part = get_part(player.Character, CONFIG.part)
         if not part then continue end
-        local world_pos = part.Position
-        local to_target = world_pos - cam_pos
-        local stud_dist = to_target.Magnitude
-        if stud_dist < CONFIG.min_dist or stud_dist > CONFIG.max_dist then continue end
-        local screen_pos, on_screen = Camera:WorldToViewportPoint(world_pos)
-        if not on_screen then continue end
-        local dx = screen_pos.X - screen_center.X
-        local dy = screen_pos.Y - screen_center.Y
-        local dist = math.sqrt(dx * dx + dy * dy)
-        if dist < best_dist then
-            best_dist = dist
-            best_player = player
-            best_part = part
-            best_screen = screen_pos
-        end
+        local d = (part.Position - origin).Magnitude
+        if d < CONFIG.min_dist or d > best_dist then continue end
+        best_dist = d
+        best_player = player
+        best_part = part
     end
-    return best_player, best_part, best_screen
+    return best_player, best_part
 end
 
 local function set_scriptable(on)
@@ -513,7 +504,24 @@ local function set_scriptable(on)
     end
 end
 
-local function aim_at(target_pos, target_player)
+local function set_controls_disabled(disable)
+    if disable == controls_disabled then return end
+    controls_disabled = disable
+    pcall(function()
+        local playerScripts = LocalPlayer:FindFirstChild("PlayerScripts")
+        if playerScripts then
+            local playerModule = require(playerScripts:FindFirstChild("PlayerModule"))
+            local controls = playerModule:GetControls()
+            if disable then
+                controls:Disable()
+            else
+                controls:Enable()
+            end
+        end
+    end)
+end
+
+local function lock_camera_and_body(target_pos, target_player)
     local cam_pos = Camera.CFrame.Position
     local part = get_part(target_player.Character, CONFIG.part)
     local predicted = target_pos
@@ -534,39 +542,61 @@ local function aim_at(target_pos, target_player)
     local char = LocalPlayer.Character
     if char then
         local root = char:FindFirstChild("HumanoidRootPart")
+        local head = char:FindFirstChild("Head")
         local hum = char:FindFirstChildOfClass("Humanoid")
         if root then
-            local look = Camera.CFrame.LookVector
-            local flat_look = Vector3.new(look.X, 0, look.Z)
-            if flat_look.Magnitude > 0.001 then
-                flat_look = flat_look.Unit
-                root.CFrame = CFrame.lookAt(root.Position, root.Position + flat_look)
+            local dir = predicted - root.Position
+            local flat_dir = Vector3.new(dir.X, 0, dir.Z)
+            if flat_dir.Magnitude > 0.01 then
+                root.CFrame = CFrame.lookAt(root.Position, root.Position + flat_dir.Unit)
             end
             if hum then
                 hum.AutoRotate = false
             end
         end
+        if head and head:FindFirstChild("Neck") then
+            local neck = head.Neck
+            local base = CFrame.new(0, 0.8, 0)
+            local pitch = math.asin(math.clamp(dir.Unit.Y, -1, 1)) * 0.6
+            neck.C0 = base * CFrame.Angles(pitch, 0, 0)
+        end
     end
 end
 
-local function auto_attack_tick()
-    local interval = 1 / math.max(CONFIG.cps, 1)
+local function swing_now()
     local now = tick()
-    if now - last_attack < interval then return end
+    local interval = 1 / math.max(CONFIG.cps, 1)
+    if now - last_attack < interval then return false end
     last_attack = now
+
+    -- Method 1: VirtualUser click at center
     pcall(function()
         VirtualUser:CaptureController()
         VirtualUser:ClickButton1(Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2))
     end)
+
+    -- Method 2: activate held tool directly (sword/shield pass)
+    local char = LocalPlayer.Character
+    if char then
+        local tool = char:FindFirstChildOfClass("Tool")
+        if tool then
+            pcall(function() tool:Activate() end)
+        end
+    end
+
+    -- Method 3: raw mouse click
+    pcall(function()
+        if mouse1click then mouse1click() end
+    end)
+    return true
 end
 
-local function follow_target(target_player)
-    if not CONFIG.follow then return end
+local function chase_and_swing(target_player, target_part)
     local char = LocalPlayer.Character
     if not char then return end
-    local hum = char:FindFirstChildOfClass("Humanoid")
     local root = char:FindFirstChild("HumanoidRootPart")
-    if not hum or not root then return end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum then return end
 
     local target_root = target_player.Character and target_player.Character:FindFirstChild("HumanoidRootPart")
     if not target_root then return end
@@ -575,19 +605,21 @@ local function follow_target(target_player)
     local flat = Vector3.new(diff.X, 0, diff.Z)
     local dist = flat.Magnitude
 
-    if dist > CONFIG.attack_range * 0.75 then
-        local dir = flat.Unit
-        hum:Move(dir, false)
+    local in_range = dist <= CONFIG.attack_range
 
-        -- jump over gaps if small obstacle or player is higher
-        if target_root.Position.Y - root.Position.Y > 3 and hum.FloorMaterial ~= Enum.Material.Air then
-            hum.Jump = true
+    if in_range then
+        swing_now()
+    end
+
+    if CONFIG.follow then
+        if dist > CONFIG.attack_range * 0.7 then
+            hum:Move(flat.Unit, false)
+            if diff.Y > 3 and hum.FloorMaterial ~= Enum.Material.Air then
+                hum.Jump = true
+            end
+        else
+            hum:Move(Vector3.zero, false)
         end
-    else
-        -- in range: keep facing target and swing
-        auto_attack_tick()
-        local look_dir = flat.Magnitude > 0.1 and flat.Unit or root.CFrame.LookVector
-        root.CFrame = CFrame.lookAt(root.Position, root.Position + look_dir)
     end
 end
 
@@ -595,8 +627,12 @@ local function restore_character()
     local char = LocalPlayer.Character
     if char then
         local hum = char:FindFirstChildOfClass("Humanoid")
+        local head = char:FindFirstChild("Head")
         if hum then
             hum.AutoRotate = true
+        end
+        if head and head:FindFirstChild("Neck") then
+            head.Neck.C0 = CFrame.new(0, 0.8, 0)
         end
     end
 end
@@ -619,11 +655,11 @@ RunService:BindToRenderStep("olliE_KillAuraLoop", Enum.RenderPriority.Camera.Val
         for player, box in pairs(esp_boxes) do
             local char = player.Character
             local head = char and char:FindFirstChild("Head")
-            local root = char and char:FindFirstChild("HumanoidRootPart")
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if head and root and hum and hum.Health > 0 then
+            local r = char and char:FindFirstChild("HumanoidRootPart")
+            local h = char and char:FindFirstChildOfClass("Humanoid")
+            if head and r and h and h.Health > 0 then
                 local top, top_on = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 1, 0))
-                local bottom, bot_on = Camera:WorldToViewportPoint(root.Position - Vector3.new(0, 3, 0))
+                local bottom, bot_on = Camera:WorldToViewportPoint(r.Position - Vector3.new(0, 3, 0))
                 if top_on and bot_on then
                     local height = math.abs(bottom.Y - top.Y)
                     local width = height * 0.55
@@ -631,7 +667,7 @@ RunService:BindToRenderStep("olliE_KillAuraLoop", Enum.RenderPriority.Camera.Val
                     box.Position = UDim2.new(0, top.X - width / 2, 0, top.Y)
                     box.Visible = true
                     if esp_healths[player] then
-                        esp_healths[player].Size = UDim2.new(1, 0, hum.Health / hum.MaxHealth, 0)
+                        esp_healths[player].Size = UDim2.new(1, 0, h.Health / h.MaxHealth, 0)
                     end
                 else
                     box.Visible = false
@@ -649,6 +685,7 @@ RunService:BindToRenderStep("olliE_KillAuraLoop", Enum.RenderPriority.Camera.Val
     if not CONFIG.enabled or not CONFIG.aura_active then
         set_scriptable(false)
         restore_character()
+        set_controls_disabled(false)
         current_target = nil
         current_part = nil
         fovCircle.Visible = false
@@ -660,17 +697,21 @@ RunService:BindToRenderStep("olliE_KillAuraLoop", Enum.RenderPriority.Camera.Val
     end
 
     set_scriptable(true)
+    set_controls_disabled(true)
 
+    -- Keep current target if alive & in range, otherwise re-pick nearest
     if current_target then
-        if not is_valid_target(current_target) then
+        local still_ok = is_valid_target(current_target)
+        if still_ok then
+            local r = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            local tp = get_part(current_target.Character, CONFIG.part)
+            if not r or not tp or (tp.Position - r.Position).Magnitude > CONFIG.max_dist then
+                still_ok = false
+            end
+        end
+        if not still_ok then
             current_target = nil
             current_part = nil
-        else
-            local part = get_part(current_target.Character, CONFIG.part)
-            if not part then
-                current_target = nil
-                current_part = nil
-            end
         end
     end
 
@@ -679,6 +720,7 @@ RunService:BindToRenderStep("olliE_KillAuraLoop", Enum.RenderPriority.Camera.Val
         if p then
             current_target = p
             current_part = part
+            print("[olliE] Aura locked:", p.Name)
         end
     end
 
@@ -686,14 +728,14 @@ RunService:BindToRenderStep("olliE_KillAuraLoop", Enum.RenderPriority.Camera.Val
         local part = get_part(current_target.Character, CONFIG.part)
         if part then
             current_part = part
-            aim_at(part.Position, current_target)
-            follow_target(current_target)
+            lock_camera_and_body(part.Position, current_target)
+            chase_and_swing(current_target, part)
         end
     end
 
     fovCircle.Visible = true
     dot.BackgroundColor3 = Color3.fromRGB(0, 180, 90)
-    status.Text = "KILL AURA ON"
+    status.Text = "AURA ON"
     status.TextColor3 = Color3.fromRGB(0, 140, 70)
     targetLine.Text = "target: " .. (current_target and current_target.Name or "none")
 end)
@@ -707,6 +749,7 @@ UserInputService.InputBegan:Connect(function(input, gp)
             current_part = nil
             set_scriptable(false)
             restore_character()
+            set_controls_disabled(false)
         end
         print("[olliE] Kill Aura:", CONFIG.aura_active and "ON" or "OFF")
     elseif input.KeyCode == CONFIG.gui_key then
@@ -720,4 +763,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Kill Aura v22 loaded. V = toggle, Tab = GUI.")
+print("[olliE] Kill Aura v23 loaded. V = aura, Tab = GUI.")

@@ -1,4 +1,4 @@
-print("✅ V55 2027 START")
+print("✅ V56 2027 START")
 
 local P = game:GetService("Players")
 local RS = game:GetService("RunService")
@@ -14,7 +14,6 @@ for _, n in ipairs({"olliE_Aura","olliE_AuraLoop","olliE_KillAuraLoop","olliE_Ai
     pcall(function() RS:UnbindFromRenderStep(n) end)
 end
 
--- usuń blur i blokuj nowym
 pcall(function()
     for _, c in ipairs(Lighting:GetChildren()) do
         if c:IsA("BlurEffect") then c:Destroy() end
@@ -28,14 +27,12 @@ pcall(function()
     end)
 end)
 
--- eq / pasek życia / lista graczy włączone
 pcall(function()
     SG:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
     SG:SetCoreGuiEnabled(Enum.CoreGuiType.Health, true)
     SG:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true)
 end)
 
--- usuń TYLKO nasze stare GUI
 local pg = LP:WaitForChild("PlayerGui")
 for _, c in ipairs(pg:GetChildren()) do
     if c:IsA("ScreenGui") then
@@ -46,16 +43,14 @@ for _, c in ipairs(pg:GetChildren()) do
     end
 end
 
--- cooldown 0.85s = pasek miecza w Lifesteal zdąży się naładować
 local C = { on = true, range = 160, atk = 10, cooldown = 0.85, follow = true, speed = 28, esp = true }
 local tgt = nil
 local nextSwing = 0
 local oldSpd = nil
 local ctrlOff = false
 
--- GUI 2027
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_2027_v55"
+gui.Name = "olliE_2027_v56"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
@@ -81,10 +76,10 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -20, 0, 24)
 title.Position = UDim2.new(0, 10, 0, 8)
 title.BackgroundTransparency = 1
-title.Text = "🎆 olliE KILL AURA 2027 🎆"
+title.Text = "🎆 olliE KILL AURA 2027 v56 🎆"
 title.TextColor3 = Color3.fromRGB(255, 215, 80)
 title.Font = Enum.Font.GothamBold
-title.TextSize = 14
+title.TextSize = 13
 title.TextXAlignment = Enum.TextXAlignment.Center
 title.Parent = panel
 
@@ -198,7 +193,6 @@ ny.TextSize = 12
 ny.TextXAlignment = Enum.TextXAlignment.Center
 ny.Parent = panel
 
--- ESP
 local esp = {}
 local function mkESP(p)
     if p == LP then return end
@@ -278,7 +272,6 @@ local function pickTarget()
     return best
 end
 
--- JEDNO czyste kliknięcie na cios; zero ruszania Tool/Backpack
 local function swingOnce()
     local now = tick()
     if now < nextSwing then return end
@@ -291,7 +284,6 @@ local function swingOnce()
     end)
 end
 
--- Kamera przez mousemoverel (aktualizuje CameraModule -> brak snapnięcia po wyłączeniu)
 local function aimCameraMousemove(part, smooth)
     local camCF = Cam.CFrame
     local toT = part.Position - camCF.Position
@@ -307,7 +299,6 @@ local function aimCameraMousemove(part, smooth)
     end)
 end
 
--- Chodzenie i obrót całego ciała przez Humanoid (z wyłączonym PlayerModule)
 local function bodyChase(part, dt)
     pcall(function()
         local ch = LP.Character
@@ -340,7 +331,6 @@ local function bodyChase(part, dt)
     end)
 end
 
--- RenderStep: ESP + wybór celu + celowanie kamerą
 RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function(dt)
     pcall(function()
         local myPos = (getRoot(LP) and getRoot(LP).Position) or Cam.CFrame.Position
@@ -396,7 +386,6 @@ RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function
     tl.Text = "target: " .. (tgt and tgt.Name or "none")
 end)
 
--- Stepped: chodzenie całego ciała i bicie (po PlayerModule)
 RS.Stepped:Connect(function(dt)
     if not C.on then
         setCtrl(false)
@@ -438,4 +427,4 @@ WS:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Cam = WS.CurrentCamera
 end)
 
-print("✅ V55 2027 LOADED OK")
+print("✅ V56 2027 LOADED OK")

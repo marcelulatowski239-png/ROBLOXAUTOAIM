@@ -1,10 +1,9 @@
--- olliE Roblox Kill Aura v23 — true auto-swing, auto-chase, lock-on, Christmas GUI
+-- olliE Roblox Kill Aura v23 — auto swing, auto chase, head+body lock, Christmas GUI
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local VirtualUser = game:GetService("VirtualUser")
-local StarterGui = game:GetService("StarterGui")
 
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
@@ -23,7 +22,7 @@ local CONFIG = {
     follow = true,
     part = "HumanoidRootPart",
     team_check = true,
-    aim_key = Enum.KeyCode.V,
+    aura_key = Enum.KeyCode.V,
     gui_key = Enum.KeyCode.Tab,
 }
 
@@ -46,6 +45,7 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.DisplayOrder = 999
 gui.Parent = gui_parent
 
+-- FOV circle
 local fovCircle = Instance.new("Frame")
 fovCircle.Size = UDim2.new(0, CONFIG.fov * 2, 0, CONFIG.fov * 2)
 fovCircle.Position = UDim2.new(0.5, -CONFIG.fov, 0.5, -CONFIG.fov)
@@ -62,6 +62,7 @@ fovStroke.Thickness = 2
 fovStroke.Transparency = 0.25
 fovStroke.Parent = fovCircle
 
+-- ESP
 local esp_boxes = {}
 local esp_labels = {}
 local esp_healths = {}
@@ -125,6 +126,7 @@ Players.PlayerRemoving:Connect(function(p)
     remove_esp(p)
 end)
 
+-- Main panel
 local main = Instance.new("Frame")
 main.Size = UDim2.new(0, 310, 0, 560)
 main.Position = UDim2.new(0.5, -155, 0.5, -280)
@@ -569,13 +571,11 @@ local function swing_now()
     if now - last_attack < interval then return false end
     last_attack = now
 
-    -- Method 1: VirtualUser click at center
     pcall(function()
         VirtualUser:CaptureController()
         VirtualUser:ClickButton1(Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2))
     end)
 
-    -- Method 2: activate held tool directly (sword/shield pass)
     local char = LocalPlayer.Character
     if char then
         local tool = char:FindFirstChildOfClass("Tool")
@@ -584,7 +584,6 @@ local function swing_now()
         end
     end
 
-    -- Method 3: raw mouse click
     pcall(function()
         if mouse1click then mouse1click() end
     end)
@@ -699,7 +698,6 @@ RunService:BindToRenderStep("olliE_KillAuraLoop", Enum.RenderPriority.Camera.Val
     set_scriptable(true)
     set_controls_disabled(true)
 
-    -- Keep current target if alive & in range, otherwise re-pick nearest
     if current_target then
         local still_ok = is_valid_target(current_target)
         if still_ok then
@@ -742,7 +740,7 @@ end)
 
 UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
-    if input.KeyCode == CONFIG.aim_key then
+    if input.KeyCode == CONFIG.aura_key then
         CONFIG.aura_active = not CONFIG.aura_active
         if not CONFIG.aura_active then
             current_target = nil

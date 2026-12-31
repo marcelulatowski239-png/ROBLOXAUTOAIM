@@ -1,4 +1,6 @@
--- olliE Kill Aura v31 — compact HP ESP, LOS targeting, clean swing
+-- olliE Aura v32 — small, bulletproof, HP ESP over head, clean swing
+print("V32 LOADED START")
+
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -7,16 +9,23 @@ local LP = Players.LocalPlayer
 local Cam = WS.CurrentCamera
 
 pcall(function() RunService:UnbindFromRenderStep("olliE_Aura") end)
+pcall(function() RunService:UnbindFromRenderStep("olliE_KillAuraLoop") end)
+pcall(function() RunService:UnbindFromRenderStep("olliE_AimbotLoop") end)
 
+local pg = LP:WaitForChild("PlayerGui")
+for _, c in ipairs(pg:GetChildren()) do
+    if c.Name:match("^olliE_") then c:Destroy() end
+end
 pcall(function()
-    for _, c in ipairs(LP.PlayerGui:GetChildren()) do
+    for _, c in ipairs(game:GetService("CoreGui"):GetChildren()) do
         if c.Name:match("^olliE_") then c:Destroy() end
     end
 end)
 
 local C = {
-    on = false, esp = true, range = 160, atk = 15, cps = 9,
-    follow = true, speed = 30, part = "HumanoidRootPart", team = true,
+    on = false, esp = true, range = 160, atk = 15,
+    cps = 9, follow = true, speed = 30,
+    part = "HumanoidRootPart", team = true,
 }
 
 local parts = {"HumanoidRootPart", "UpperTorso", "Head"}
@@ -24,11 +33,11 @@ local pi = 1
 local target, lastAtk, ctrlsOff, savedSpd, savedCam = nil, 0, false, nil, nil
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aura_v31"
+gui.Name = "olliE_Aura_v32"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
-gui.Parent = LP.PlayerGui
+gui.Parent = pg
 
 local fov = Instance.new("Frame")
 fov.Size = UDim2.new(0, 600, 0, 600)
@@ -36,14 +45,14 @@ fov.Position = UDim2.new(0.5, -300, 0.5, -300)
 fov.BackgroundTransparency = 1
 fov.Visible = false
 fov.Parent = gui
-local fovC = Instance.new("UICorner")
-fovC.CornerRadius = UDim.new(1, 0)
-fovC.Parent = fov
 local fovS = Instance.new("UIStroke")
 fovS.Color = Color3.fromRGB(200, 35, 45)
 fovS.Thickness = 2
 fovS.Transparency = 0.25
 fovS.Parent = fov
+local fovC = Instance.new("UICorner")
+fovC.CornerRadius = UDim.new(1, 0)
+fovC.Parent = fov
 
 local esp = {}
 
@@ -75,27 +84,16 @@ local function mkESP(p)
     e.hpFill.BorderSizePixel = 0
     e.hpFill.Parent = e.hpBg
 
-    e.top = Instance.new("TextLabel")
-    e.top.Size = UDim2.new(1, 140, 0, 16)
-    e.top.Position = UDim2.new(0, -70, 0, -20)
-    e.top.BackgroundTransparency = 1
-    e.top.Text = p.Name
-    e.top.TextColor3 = Color3.new(1, 1, 1)
-    e.top.TextStrokeTransparency = 0.2
-    e.top.Font = Enum.Font.GothamBold
-    e.top.TextSize = 12
-    e.top.Parent = e.box
-
-    e.dist = Instance.new("TextLabel")
-    e.dist.Size = UDim2.new(1, 140, 0, 14)
-    e.dist.Position = UDim2.new(0, -70, 0, 0)
-    e.dist.BackgroundTransparency = 1
-    e.dist.Text = ""
-    e.dist.TextColor3 = Color3.fromRGB(255, 230, 120)
-    e.dist.TextStrokeTransparency = 0.25
-    e.dist.Font = Enum.Font.GothamBold
-    e.dist.TextSize = 11
-    e.dist.Parent = e.box
+    e.name = Instance.new("TextLabel")
+    e.name.Size = UDim2.new(1, 160, 0, 16)
+    e.name.Position = UDim2.new(0, -80, 0, -18)
+    e.name.BackgroundTransparency = 1
+    e.name.Text = p.Name
+    e.name.TextColor3 = Color3.new(1, 1, 1)
+    e.name.TextStrokeTransparency = 0.2
+    e.name.Font = Enum.Font.GothamBold
+    e.name.TextSize = 12
+    e.name.Parent = e.box
 
     esp[p] = e
 end
@@ -106,66 +104,37 @@ Players.PlayerRemoving:Connect(function(p)
     if esp[p] then esp[p].box:Destroy(); esp[p] = nil end
 end)
 
--- Panel
+-- Small GUI
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 290, 0, 440)
-main.Position = UDim2.new(0.5, -145, 0.5, -220)
+main.Size = UDim2.new(0, 280, 0, 320)
+main.Position = UDim2.new(0.5, -140, 0.5, -160)
 main.BackgroundColor3 = Color3.fromRGB(250, 250, 252)
-main.BackgroundTransparency = 0.04
 main.BorderSizePixel = 0
 main.Active = true
 main.Draggable = true
 main.Parent = gui
 local mc = Instance.new("UICorner")
-mc.CornerRadius = UDim.new(0, 16)
+mc.CornerRadius = UDim.new(0, 14)
 mc.Parent = main
 local ms = Instance.new("UIStroke")
 ms.Color = Color3.fromRGB(200, 35, 45)
 ms.Thickness = 2
 ms.Parent = main
 
-local bg = Instance.new("UIGradient")
-bg.Color = ColorSequence.new{
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(245, 248, 255)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(230, 240, 255)),
-}
-bg.Rotation = 90
-bg.Parent = main
-
-local bar = Instance.new("Frame")
-bar.Size = UDim2.new(1, 0, 0, 8)
-bar.BackgroundColor3 = Color3.fromRGB(200, 35, 45)
-bar.BorderSizePixel = 0
-bar.Parent = main
-local barC = Instance.new("UICorner")
-barC.CornerRadius = UDim.new(0, 8)
-barC.Parent = bar
-
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -40, 0, 32)
-title.Position = UDim2.new(0, 18, 0, 12)
+title.Size = UDim2.new(1, -36, 0, 30)
+title.Position = UDim2.new(0, 18, 0, 10)
 title.BackgroundTransparency = 1
-title.Text = "🎄 olliE // AURA v31 🎄"
+title.Text = "🎄 olliE // AURA v32 🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 14
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = main
 
-local dot = Instance.new("Frame")
-dot.Size = UDim2.new(0, 12, 0, 12)
-dot.Position = UDim2.new(1, -28, 0, 22)
-dot.BackgroundColor3 = Color3.fromRGB(255, 80, 80)
-dot.BorderSizePixel = 0
-dot.Parent = main
-local dotC = Instance.new("UICorner")
-dotC.CornerRadius = UDim.new(1, 0)
-dotC.Parent = dot
-
 local status = Instance.new("TextLabel")
 status.Size = UDim2.new(1, -36, 0, 18)
-status.Position = UDim2.new(0, 18, 0, 46)
+status.Position = UDim2.new(0, 18, 0, 40)
 status.BackgroundTransparency = 1
 status.Text = "IDLE"
 status.TextColor3 = Color3.fromRGB(120, 130, 150)
@@ -176,7 +145,7 @@ status.Parent = main
 
 local tgtLbl = Instance.new("TextLabel")
 tgtLbl.Size = UDim2.new(1, -36, 0, 16)
-tgtLbl.Position = UDim2.new(0, 18, 0, 64)
+tgtLbl.Position = UDim2.new(0, 18, 0, 56)
 tgtLbl.BackgroundTransparency = 1
 tgtLbl.Text = "target: none"
 tgtLbl.TextColor3 = Color3.fromRGB(140, 140, 160)
@@ -187,7 +156,7 @@ tgtLbl.Parent = main
 
 local function mkSlider(label, y, min, max, def, cb)
     local l = Instance.new("TextLabel")
-    l.Size = UDim2.new(0.5, 0, 0, 15)
+    l.Size = UDim2.new(0.5, 0, 0, 14)
     l.Position = UDim2.new(0, 18, 0, y)
     l.BackgroundTransparency = 1
     l.Text = label
@@ -198,7 +167,7 @@ local function mkSlider(label, y, min, max, def, cb)
     l.Parent = main
 
     local v = Instance.new("TextLabel")
-    v.Size = UDim2.new(0.5, -18, 0, 15)
+    v.Size = UDim2.new(0.5, -18, 0, 14)
     v.Position = UDim2.new(0.5, 0, 0, y)
     v.BackgroundTransparency = 1
     v.Text = tostring(def)
@@ -210,7 +179,7 @@ local function mkSlider(label, y, min, max, def, cb)
 
     local track = Instance.new("Frame")
     track.Size = UDim2.new(1, -36, 0, 8)
-    track.Position = UDim2.new(0, 18, 0, y + 18)
+    track.Position = UDim2.new(0, 18, 0, y + 16)
     track.BackgroundColor3 = Color3.fromRGB(230, 225, 230)
     track.BorderSizePixel = 0
     track.Parent = main
@@ -223,13 +192,10 @@ local function mkSlider(label, y, min, max, def, cb)
     fill.BackgroundColor3 = Color3.fromRGB(210, 40, 50)
     fill.BorderSizePixel = 0
     fill.Parent = track
-    local fc = Instance.new("UICorner")
-    fc.CornerRadius = UDim.new(1, 0)
-    fc.Parent = fill
 
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 24)
-    btn.Position = UDim2.new(0, 0, 0, -10)
+    btn.Size = UDim2.new(1, 0, 0, 22)
+    btn.Position = UDim2.new(0, 0, 0, -9)
     btn.BackgroundTransparency = 1
     btn.Text = ""
     btn.Parent = track
@@ -246,9 +212,7 @@ local function mkSlider(label, y, min, max, def, cb)
     end
 
     btn.InputBegan:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 then
-            drag = true; setX(i.Position.X)
-        end
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then drag = true; setX(i.Position.X) end
     end)
     UIS.InputChanged:Connect(function(i)
         if drag and i.UserInputType == Enum.UserInputType.MouseMovement then setX(i.Position.X) end
@@ -258,14 +222,14 @@ local function mkSlider(label, y, min, max, def, cb)
     end)
 end
 
-mkSlider("RANGE", 92, 10, 300, C.range, function(x) C.range = x end)
-mkSlider("ATTACK RANGE", 132, 4, 30, C.atk, function(x) C.atk = x end)
-mkSlider("CPS", 172, 2, 25, C.cps, function(x) C.cps = x end)
-mkSlider("WALKSPEED", 212, 16, 80, C.speed, function(x) C.speed = x end)
+mkSlider("RANGE", 82, 10, 300, C.range, function(x) C.range = x end)
+mkSlider("ATTACK RANGE", 118, 4, 30, C.atk, function(x) C.atk = x end)
+mkSlider("CPS", 154, 2, 25, C.cps, function(x) C.cps = x end)
+mkSlider("WALKSPEED", 190, 16, 80, C.speed, function(x) C.speed = x end)
 
 local function mkToggle(label, y, def, cb)
     local l = Instance.new("TextLabel")
-    l.Size = UDim2.new(1, -70, 0, 24)
+    l.Size = UDim2.new(1, -70, 0, 22)
     l.Position = UDim2.new(0, 18, 0, y)
     l.BackgroundTransparency = 1
     l.Text = label
@@ -277,7 +241,7 @@ local function mkToggle(label, y, def, cb)
 
     local sw = Instance.new("Frame")
     sw.Size = UDim2.new(0, 40, 0, 20)
-    sw.Position = UDim2.new(1, -58, 0, y + 2)
+    sw.Position = UDim2.new(1, -58, 0, y + 1)
     sw.BackgroundColor3 = def and Color3.fromRGB(0, 160, 80) or Color3.fromRGB(210, 200, 200)
     sw.BorderSizePixel = 0
     sw.Parent = main
@@ -296,7 +260,7 @@ local function mkToggle(label, y, def, cb)
     kc.Parent = knob
 
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 24)
+    btn.Size = UDim2.new(1, 0, 0, 22)
     btn.BackgroundTransparency = 1
     btn.Text = ""
     btn.Parent = sw
@@ -310,13 +274,13 @@ local function mkToggle(label, y, def, cb)
     end)
 end
 
-mkToggle("FOLLOW TARGET", 252, C.follow, function(v) C.follow = v end)
-mkToggle("ESP", 278, C.esp, function(v) C.esp = v end)
-mkToggle("TEAM CHECK", 304, C.team, function(v) C.team = v end)
+mkToggle("FOLLOW TARGET", 228, C.follow, function(v) C.follow = v end)
+mkToggle("ESP", 252, C.esp, function(v) C.esp = v end)
+mkToggle("TEAM CHECK", 276, C.team, function(v) C.team = v end)
 
 local partBtn = Instance.new("TextButton")
 partBtn.Size = UDim2.new(1, -36, 0, 24)
-partBtn.Position = UDim2.new(0, 18, 0, 334)
+partBtn.Position = UDim2.new(0, 18, 0, 302)
 partBtn.BackgroundColor3 = Color3.fromRGB(210, 40, 50)
 partBtn.Text = "TARGET: " .. C.part
 partBtn.TextColor3 = Color3.new(1, 1, 1)
@@ -333,16 +297,6 @@ partBtn.MouseButton1Click:Connect(function()
     C.part = parts[pi]
     partBtn.Text = "TARGET: " .. C.part
 end)
-
-local foot = Instance.new("TextLabel")
-foot.Size = UDim2.new(1, -36, 0, 18)
-foot.Position = UDim2.new(0, 18, 0, 398)
-foot.BackgroundTransparency = 1
-foot.Text = "V  kill aura  |  TAB  gui"
-foot.TextColor3 = Color3.fromRGB(160, 140, 160)
-foot.Font = Enum.Font.Gotham
-foot.TextSize = 10
-foot.Parent = main
 
 local function partOf(ch, name)
     if not ch then return nil end
@@ -515,7 +469,6 @@ local function restore()
 end
 
 RunService:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function()
-    -- ESP
     pcall(function()
         if C.esp then
             local lpRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
@@ -539,10 +492,9 @@ RunService:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, 
                         e.hpFill.Size = UDim2.new(1, 0, r, 0)
                         e.hpFill.BackgroundColor3 = Color3.fromRGB(math.floor(255 * (1 - r)), math.floor(220 * r), 50)
 
-                        e.top.Text = string.format("%s [%d/%d]", p.Name, math.floor(hum.Health), math.floor(hum.MaxHealth))
-                        e.top.TextColor3 = (target == p) and Color3.fromRGB(255, 230, 60) or Color3.new(1, 1, 1)
+                        e.name.Text = string.format("%s [%d/%d] %dm", p.Name, math.floor(hum.Health), math.floor(hum.MaxHealth), math.floor((root.Position - myPos).Magnitude))
+                        e.name.TextColor3 = (target == p) and Color3.fromRGB(255, 230, 60) or Color3.new(1, 1, 1)
                         e.st.Color = (target == p) and Color3.fromRGB(255, 230, 50) or Color3.fromRGB(255, 80, 80)
-                        e.dist.Text = string.format("%dm", math.floor((root.Position - myPos).Magnitude))
                     else
                         e.box.Visible = false
                     end
@@ -559,7 +511,6 @@ RunService:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, 
         scriptable(false); restore(); ctrls(false)
         target = nil
         fov.Visible = false
-        dot.BackgroundColor3 = Color3.fromRGB(255, 80, 80)
         status.Text = "IDLE"
         tgtLbl.Text = "target: none"
         return
@@ -591,7 +542,6 @@ RunService:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, 
     end)
 
     fov.Visible = true
-    dot.BackgroundColor3 = Color3.fromRGB(0, 180, 90)
     status.Text = "AURA ON"
     tgtLbl.Text = "target: " .. (target and target.Name or "none")
 end)
@@ -614,4 +564,4 @@ WS:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Cam = WS.CurrentCamera
 end)
 
-print("[olliE] Aura v31 loaded. V = aura, Tab = GUI")
+print("V32 LOADED OK")

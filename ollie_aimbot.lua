@@ -1,4 +1,4 @@
--- olliE Roblox Kill Aura v29 — pcall-guarded loop, safe neck, clean swing, real follow
+-- olliE Roblox Kill Aura v30 — HP-over-head ESP, smart targeting, clean swing
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -11,23 +11,23 @@ local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 
 pcall(function()
-    local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
-    for _, child in ipairs(gui_parent:GetChildren()) do
-        if child.Name:match("^olliE_") then child:Destroy() end
+    local gp = LocalPlayer:WaitForChild("PlayerGui")
+    for _, c in ipairs(gp:GetChildren()) do
+        if c.Name:match("^olliE_") then c:Destroy() end
     end
 end)
 pcall(function()
-    local core = game:GetService("CoreGui")
-    for _, child in ipairs(core:GetChildren()) do
-        if child.Name:match("^olliE_") then child:Destroy() end
+    local cg = game:GetService("CoreGui")
+    for _, c in ipairs(cg:GetChildren()) do
+        if c.Name:match("^olliE_") then c:Destroy() end
     end
 end)
 
 local CONFIG = {
     aura_active = false,
     esp_enabled = true,
-    max_dist = 150,
-    attack_range = 14,
+    max_dist = 160,
+    attack_range = 15,
     cps = 9,
     follow = true,
     walk_speed = 30,
@@ -47,7 +47,7 @@ local saved_cam_type = nil
 
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_KillAura_v29"
+gui.Name = "olliE_KillAura_v30"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
@@ -69,58 +69,72 @@ fs.Thickness = 2
 fs.Transparency = 0.25
 fs.Parent = fovCircle
 
-local esp_boxes = {}
-local esp_healths = {}
+local esp = {}
 
 local function create_esp(player)
     if player == LocalPlayer then return end
-    local box = Instance.new("Frame")
-    box.BackgroundTransparency = 1
-    box.BorderSizePixel = 0
-    box.Visible = false
-    box.Parent = gui
-    local s = Instance.new("UIStroke")
-    s.Color = Color3.fromRGB(255, 80, 80)
-    s.Thickness = 1.5
-    s.Transparency = 0.3
-    s.Parent = box
-    local nm = Instance.new("TextLabel")
-    nm.Size = UDim2.new(1, 60, 0, 14)
-    nm.Position = UDim2.new(0, -30, 0, -16)
-    nm.BackgroundTransparency = 1
-    nm.Text = player.Name
-    nm.TextColor3 = Color3.new(1, 1, 1)
-    nm.TextStrokeTransparency = 0.4
-    nm.Font = Enum.Font.GothamBold
-    nm.TextSize = 11
-    nm.Parent = box
-    local hb = Instance.new("Frame")
-    hb.Size = UDim2.new(0, 3, 1, 0)
-    hb.Position = UDim2.new(-1, -4, 0, 0)
-    hb.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-    hb.BorderSizePixel = 0
-    hb.Parent = box
-    local hf = Instance.new("Frame")
-    hf.Size = UDim2.new(1, 0, 1, 0)
-    hf.Position = UDim2.new(0, 0, 1, 0)
-    hf.AnchorPoint = Vector2.new(0, 1)
-    hf.BackgroundColor3 = Color3.fromRGB(0, 220, 90)
-    hf.BorderSizePixel = 0
-    hf.Parent = hb
-    esp_boxes[player] = box
-    esp_healths[player] = hf
+    local entry = {}
+    entry.box = Instance.new("Frame")
+    entry.box.BackgroundTransparency = 1
+    entry.box.BorderSizePixel = 0
+    entry.box.Visible = false
+    entry.box.Parent = gui
+    entry.stroke = Instance.new("UIStroke")
+    entry.stroke.Color = Color3.fromRGB(255, 80, 80)
+    entry.stroke.Thickness = 1.8
+    entry.stroke.Transparency = 0.2
+    entry.stroke.Parent = entry.box
+
+    entry.hpBg = Instance.new("Frame")
+    entry.hpBg.Size = UDim2.new(0, 3, 1, 0)
+    entry.hpBg.Position = UDim2.new(-1, -5, 0, 0)
+    entry.hpBg.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    entry.hpBg.BorderSizePixel = 0
+    entry.hpBg.Parent = entry.box
+    entry.hpFill = Instance.new("Frame")
+    entry.hpFill.Size = UDim2.new(1, 0, 1, 0)
+    entry.hpFill.Position = UDim2.new(0, 0, 1, 0)
+    entry.hpFill.AnchorPoint = Vector2.new(0, 1)
+    entry.hpFill.BackgroundColor3 = Color3.fromRGB(0, 220, 90)
+    entry.hpFill.BorderSizePixel = 0
+    entry.hpFill.Parent = entry.hpBg
+
+    entry.nameHp = Instance.new("TextLabel")
+    entry.nameHp.Size = UDim2.new(1, 120, 0, 16)
+    entry.nameHp.Position = UDim2.new(0, -60, 0, -20)
+    entry.nameHp.BackgroundTransparency = 1
+    entry.nameHp.Text = player.Name
+    entry.nameHp.TextColor3 = Color3.new(1, 1, 1)
+    entry.nameHp.TextStrokeTransparency = 0.25
+    entry.nameHp.TextStrokeColor3 = Color3.new(0, 0, 0)
+    entry.nameHp.Font = Enum.Font.GothamBold
+    entry.nameHp.TextSize = 12
+    entry.nameHp.Parent = entry.box
+
+    entry.distLbl = Instance.new("TextLabel")
+    entry.distLbl.Size = UDim2.new(1, 120, 0, 14)
+    entry.distLbl.Position = UDim2.new(0, -60, 0, 0)
+    entry.distLbl.BackgroundTransparency = 1
+    entry.distLbl.Text = ""
+    entry.distLbl.TextColor3 = Color3.fromRGB(255, 230, 120)
+    entry.distLbl.TextStrokeTransparency = 0.3
+    entry.distLbl.Font = Enum.Font.GothamBold
+    entry.distLbl.TextSize = 11
+    entry.distLbl.Parent = entry.box
+
+    esp[player] = entry
 end
 
 for _, p in ipairs(Players:GetPlayers()) do create_esp(p) end
 Players.PlayerAdded:Connect(create_esp)
 Players.PlayerRemoving:Connect(function(p)
-    if esp_boxes[p] then
-        esp_boxes[p]:Destroy()
-        esp_boxes[p] = nil
-        esp_healths[p] = nil
+    if esp[p] then
+        esp[p].box:Destroy()
+        esp[p] = nil
     end
 end)
 
+-- Panel
 local main = Instance.new("Frame")
 main.Size = UDim2.new(0, 300, 0, 480)
 main.Position = UDim2.new(0.5, -150, 0.5, -240)
@@ -170,7 +184,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -70, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "🎄  olliE // KILL AURA v29  🎄"
+title.Text = "🎄  olliE // KILL AURA v30  🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 14
@@ -436,19 +450,54 @@ local function is_valid_target(player)
     return true
 end
 
+local function has_los(from_pos, target_player, target_part)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    local exclude = { LocalPlayer.Character }
+    if target_player.Character then table.insert(exclude, target_player.Character) end
+    params.FilterDescendantsInstances = exclude
+    local dir = target_part.Position - from_pos
+    local result = Workspace:Raycast(from_pos, dir, params)
+    return result == nil
+end
+
 local function find_target()
-    local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local head = char and char:FindFirstChild("Head")
     local origin = root and root.Position or Camera.CFrame.Position
-    local best_player, best_part, best_dist = nil, nil, CONFIG.max_dist
+    local eye = head and head.Position or origin
+    local screen_center = Camera.ViewportSize / 2
+
+    local best_player, best_part, best_score = nil, nil, math.huge
+
     for _, player in ipairs(Players:GetPlayers()) do
         if not is_valid_target(player) then continue end
         local part = get_part(player.Character, CONFIG.part)
         if not part then continue end
         local d = (part.Position - origin).Magnitude
-        if d < 1 or d > best_dist then continue end
-        best_dist = d
-        best_player = player
-        best_part = part
+        if d < 1 or d > CONFIG.max_dist then continue end
+
+        local screen_pos, on_screen = Camera:WorldToViewportPoint(part.Position)
+        local center_dist = math.huge
+        if on_screen then
+            local dx = screen_pos.X - screen_center.X
+            local dy = screen_pos.Y - screen_center.Y
+            center_dist = math.sqrt(dx * dx + dy * dy)
+        end
+
+        local los = has_los(eye, player, part)
+
+        -- Score: prefer line of sight, then close to crosshair, then close in studs
+        local score = d * 0.4 + center_dist * 1.2
+        if not los then score += 400 end
+        if not on_screen then score += 250 end
+
+        if score < best_score then
+            best_score = score
+            best_player = player
+            best_part = part
+        end
     end
     return best_player, best_part
 end
@@ -486,7 +535,7 @@ local function lock_camera_and_body(target_pos)
     pcall(function()
         local cam_pos = Camera.CFrame.Position
         local target_cf = CFrame.lookAt(cam_pos, target_pos)
-        Camera.CFrame = Camera.CFrame:Lerp(target_cf, 0.6)
+        Camera.CFrame = Camera.CFrame:Lerp(target_cf, 0.65)
     end)
 
     pcall(function()
@@ -511,6 +560,7 @@ local function lock_camera_and_body(target_pos)
     end)
 end
 
+-- Clean swing: tool:Activate only, no random mouse clicks
 local function swing_once()
     local now = tick()
     if now - last_attack < (1 / math.max(CONFIG.cps, 1)) then return end
@@ -522,9 +572,6 @@ local function swing_once()
     if tool then
         pcall(function() tool:Activate() end)
     end
-    pcall(function()
-        if mouse1click then mouse1click() end
-    end)
 end
 
 local function chase_and_swing(target_player)
@@ -583,34 +630,52 @@ local function restore_character()
 end
 
 RunService:BindToRenderStep("olliE_KillAuraLoop", Enum.RenderPriority.Camera.Value + 1, function(dt)
+    -- ESP with HP + name + distance
     pcall(function()
         if CONFIG.esp_enabled then
-            for player, box in pairs(esp_boxes) do
+            for player, entry in pairs(esp) do
                 local char = player.Character
                 local head = char and char:FindFirstChild("Head")
                 local root = char and char:FindFirstChild("HumanoidRootPart")
                 local hum = char and char:FindFirstChildOfClass("Humanoid")
                 if head and root and hum and hum.Health > 0 then
-                    local top, ok1 = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 1, 0))
+                    local top, ok1 = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 1.4, 0))
                     local bot, ok2 = Camera:WorldToViewportPoint(root.Position - Vector3.new(0, 3, 0))
                     if ok1 and ok2 then
                         local h = math.abs(bot.Y - top.Y)
                         local w = h * 0.55
-                        box.Size = UDim2.new(0, w, 0, h)
-                        box.Position = UDim2.new(0, top.X - w / 2, 0, top.Y)
-                        box.Visible = true
-                        if esp_healths[player] then
-                            esp_healths[player].Size = UDim2.new(1, 0, hum.Health / hum.MaxHealth, 0)
+                        entry.box.Size = UDim2.new(0, w, 0, h)
+                        entry.box.Position = UDim2.new(0, top.X - w / 2, 0, top.Y)
+                        entry.box.Visible = true
+
+                        local ratio = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+                        entry.hpFill.Size = UDim2.new(1, 0, ratio, 0)
+                        entry.hpFill.BackgroundColor3 = Color3.fromRGB(
+                            math.floor(255 * (1 - ratio)),
+                            math.floor(220 * ratio),
+                            50
+                        )
+
+                        entry.nameHp.Text = string.format("%s  [%d/%d]", player.Name, math.floor(hum.Health), math.floor(hum.MaxHealth))
+                        if current_target == player then
+                            entry.stroke.Color = Color3.fromRGB(255, 230, 50)
+                            entry.stroke.Thickness = 2.5
+                        else
+                            entry.stroke.Color = Color3.fromRGB(255, 80, 80)
+                            entry.stroke.Thickness = 1.8
                         end
+
+                        local dist = (root.Position - (LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character.HumanoidRootPart.Position or Camera.CFrame.Position)).Magnitude
+                        entry.distLbl.Text = string.format("%dm", math.floor(dist))
                     else
-                        box.Visible = false
+                        entry.box.Visible = false
                     end
                 else
-                    box.Visible = false
+                    entry.box.Visible = false
                 end
             end
         else
-            for _, box in pairs(esp_boxes) do box.Visible = false end
+            for _, entry in pairs(esp) do entry.box.Visible = false end
         end
     end)
 
@@ -686,4 +751,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Kill Aura v29 loaded. V = aura, TAB = GUI.")
+print("[olliE] Kill Aura v30 loaded. V = aura, TAB = GUI.")

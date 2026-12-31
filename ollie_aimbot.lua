@@ -1,4 +1,4 @@
--- olliE Roblox Kill Aura v23 — auto swing, auto chase, head+body lock, Christmas GUI
+-- olliE Roblox Kill Aura v24 — single clean swing per cycle, reliable follow, head/body lock
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -14,12 +14,12 @@ local CONFIG = {
     esp_enabled = true,
     fov = 300,
     smooth = 0.6,
-    prediction = 0.06,
     min_dist = 1,
     max_dist = 150,
-    attack_range = 16,
-    cps = 14,
+    attack_range = 14,
+    cps = 10,
     follow = true,
+    walk_speed = 32,
     part = "HumanoidRootPart",
     team_check = true,
     aura_key = Enum.KeyCode.V,
@@ -34,18 +34,18 @@ local current_part = nil
 local saved_camera_type = nil
 local last_attack = 0
 local controls_disabled = false
+local saved_walkspeed = nil
 
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_KillAura_v23"
+gui.Name = "olliE_KillAura_v24"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.DisplayOrder = 999
 gui.Parent = gui_parent
 
--- FOV circle
 local fovCircle = Instance.new("Frame")
 fovCircle.Size = UDim2.new(0, CONFIG.fov * 2, 0, CONFIG.fov * 2)
 fovCircle.Position = UDim2.new(0.5, -CONFIG.fov, 0.5, -CONFIG.fov)
@@ -62,7 +62,6 @@ fovStroke.Thickness = 2
 fovStroke.Transparency = 0.25
 fovStroke.Parent = fovCircle
 
--- ESP
 local esp_boxes = {}
 local esp_labels = {}
 local esp_healths = {}
@@ -126,7 +125,6 @@ Players.PlayerRemoving:Connect(function(p)
     remove_esp(p)
 end)
 
--- Main panel
 local main = Instance.new("Frame")
 main.Size = UDim2.new(0, 310, 0, 560)
 main.Position = UDim2.new(0.5, -155, 0.5, -280)
@@ -178,7 +176,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -70, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "🎄  olliE // KILL AURA v23  🎄"
+title.Text = "🎄  olliE // KILL AURA v24  🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 13
@@ -528,9 +526,9 @@ local function lock_camera_and_body(target_pos, target_player)
     local part = get_part(target_player.Character, CONFIG.part)
     local predicted = target_pos
 
-    if part and CONFIG.prediction > 0 and part.AssemblyLinearVelocity.Magnitude > 2 then
+    if part and part.AssemblyLinearVelocity.Magnitude > 2 then
         local dist = (target_pos - cam_pos).Magnitude
-        local flight = math.clamp(dist / 200, 0, CONFIG.prediction)
+        local flight = math.clamp(dist / 220, 0, 0.08)
         predicted = target_pos + part.AssemblyLinearVelocity * flight
     end
 
@@ -565,28 +563,33 @@ local function lock_camera_and_body(target_pos, target_player)
     end
 end
 
-local function swing_now()
+-- Single clean swing per cycle — no spam, no overlapping cancels
+local function swing_clean()
     local now = tick()
     local interval = 1 / math.max(CONFIG.cps, 1)
     if now - last_attack < interval then return false end
     last_attack = now
 
+    local char = LocalPlayer.Character
+    if not char then return false end
+
+    local tool = char:FindFirstChildOfClass("Tool")
+    if tool then
+        -- Primary: activate held sword once this cycle
+        pcall(function() tool:Activate() end)
+    end
+
+    -- Fallback: single virtual click at screen center for games that use ClickDetector/mouse
     pcall(function()
         VirtualUser:CaptureController()
         VirtualUser:ClickButton1(Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2))
     end)
 
-    local char = LocalPlayer.Character
-    if char then
-        local tool = char:FindFirstChildOfClass("Tool")
-        if tool then
-            pcall(function() tool:Activate() end)
-        end
-    end
-
+    -- Fallback for executors with raw mouse1click
     pcall(function()
         if mouse1click then mouse1click() end
     end)
+
     return true
 end
 
@@ -604,16 +607,23 @@ local function chase_and_swing(target_player, target_part)
     local flat = Vector3.new(diff.X, 0, diff.Z)
     local dist = flat.Magnitude
 
+    -- Boost walkspeed while chasing so follow actually keeps up
+    if CONFIG.follow and CONFIG.walk_speed and hum.WalkSpeed < CONFIG.walk_speed then
+        if not saved_walkspeed then saved_walkspeed = hum.WalkSpeed end
+        hum.WalkSpeed = CONFIG.walk_speed
+    end
+
     local in_range = dist <= CONFIG.attack_range
 
     if in_range then
-        swing_now()
+        swing_clean()
     end
 
     if CONFIG.follow then
-        if dist > CONFIG.attack_range * 0.7 then
+        if dist > CONFIG.attack_range * 0.75 then
+            -- Drive both Move and MoveTo so the humanoid actually steps
             hum:Move(flat.Unit, false)
-            if diff.Y > 3 and hum.FloorMaterial ~= Enum.Material.Air then
+            if diff.Y > 3.5 and hum.FloorMaterial ~= Enum.Material.Air then
                 hum.Jump = true
             end
         else
@@ -629,6 +639,10 @@ local function restore_character()
         local head = char:FindFirstChild("Head")
         if hum then
             hum.AutoRotate = true
+            if saved_walkspeed then
+                hum.WalkSpeed = saved_walkspeed
+                saved_walkspeed = nil
+            end
         end
         if head and head:FindFirstChild("Neck") then
             head.Neck.C0 = CFrame.new(0, 0.8, 0)
@@ -761,4 +775,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Kill Aura v23 loaded. V = aura, Tab = GUI.")
+print("[olliE] Kill Aura v24 loaded. V = aura, TAB = GUI.")

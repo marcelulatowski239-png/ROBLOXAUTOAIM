@@ -1,4 +1,4 @@
--- olliE Roblox Aimbot v17 — camera + body yaw synced, controls never flip, Christmas GUI
+-- olliE Roblox Aimbot v18 — prediction, ESP health/name, body sync, Christmas GUI
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -10,30 +10,38 @@ local Camera = Workspace.CurrentCamera
 local CONFIG = {
     enabled = true,
     aim_active = false,
+    esp_enabled = true,
     fov = 180,
-    smooth = 0.3,
+    smooth = 0.35,
+    prediction = 0.10,
     min_dist = 3,
-    max_dist = 600,
+    max_dist = 800,
     part = "Head",
     team_check = true,
     aim_key = Enum.KeyCode.V,
     gui_key = Enum.KeyCode.Tab,
 }
 
+local PARTS = { "Head", "UpperTorso", "HumanoidRootPart" }
+local part_idx = 1
+
 local current_target = nil
 local current_part = nil
+local current_velocity = Vector3.zero
+local last_target_pos = nil
 local saved_camera_type = nil
 
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aimbot_v17"
+gui.Name = "olliE_Aimbot_v18"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.DisplayOrder = 999
 gui.Parent = gui_parent
 
+-- FOV circle
 local fovCircle = Instance.new("Frame")
 fovCircle.Size = UDim2.new(0, CONFIG.fov * 2, 0, CONFIG.fov * 2)
 fovCircle.Position = UDim2.new(0.5, -CONFIG.fov, 0.5, -CONFIG.fov)
@@ -50,23 +58,75 @@ fovStroke.Thickness = 2
 fovStroke.Transparency = 0.25
 fovStroke.Parent = fovCircle
 
-local targetBox = Instance.new("Frame")
-targetBox.Size = UDim2.new(0, 40, 0, 40)
-targetBox.BackgroundTransparency = 1
-targetBox.BorderSizePixel = 0
-targetBox.Visible = false
-targetBox.Parent = gui
-local tboxStroke = Instance.new("UIStroke")
-tboxStroke.Color = Color3.fromRGB(255, 255, 255)
-tboxStroke.Thickness = 2
-tboxStroke.Parent = targetBox
-local tboxCorner = Instance.new("UICorner")
-tboxCorner.CornerRadius = UDim.new(0, 5)
-tboxCorner.Parent = targetBox
+-- ESP storage
+local esp_boxes = {}
+local esp_labels = {}
+local esp_healths = {}
 
+-- ESP tracker drawing for one player
+local function create_esp(player)
+    local box = Instance.new("Frame")
+    box.Name = "olliE_ESP_" .. player.Name
+    box.BackgroundTransparency = 1
+    box.BorderSizePixel = 0
+    box.Visible = false
+    box.Parent = gui
+    local s = Instance.new("UIStroke")
+    s.Color = Color3.fromRGB(255, 80, 80)
+    s.Thickness = 1.5
+    s.Transparency = 0.3
+    s.Parent = box
+    local nameLbl = Instance.new("TextLabel")
+    nameLbl.Size = UDim2.new(1, 60, 0, 14)
+    nameLbl.Position = UDim2.new(0, -30, 0, -16)
+    nameLbl.BackgroundTransparency = 1
+    nameLbl.Text = player.Name
+    nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+    nameLbl.TextStrokeTransparency = 0.4
+    nameLbl.Font = Enum.Font.GothamBold
+    nameLbl.TextSize = 11
+    nameLbl.Parent = box
+    local healthBg = Instance.new("Frame")
+    healthBg.Size = UDim2.new(0, 3, 1, 0)
+    healthBg.Position = UDim2.new(-1, -4, 0, 0)
+    healthBg.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    healthBg.BorderSizePixel = 0
+    healthBg.Parent = box
+    local healthFill = Instance.new("Frame")
+    healthFill.Size = UDim2.new(1, 0, 1, 0)
+    healthFill.Position = UDim2.new(0, 0, 1, 0)
+    healthFill.AnchorPoint = Vector2.new(0, 1)
+    healthFill.BackgroundColor3 = Color3.fromRGB(0, 220, 90)
+    healthFill.BorderSizePixel = 0
+    healthFill.Parent = healthBg
+    esp_boxes[player] = box
+    esp_labels[player] = nameLbl
+    esp_healths[player] = healthFill
+end
+
+local function remove_esp(player)
+    if esp_boxes[player] then
+        esp_boxes[player]:Destroy()
+        esp_boxes[player] = nil
+        esp_labels[player] = nil
+        esp_healths[player] = nil
+    end
+end
+
+for _, p in ipairs(Players:GetPlayers()) do
+    if p ~= LocalPlayer then create_esp(p) end
+end
+Players.PlayerAdded:Connect(function(p)
+    if p ~= LocalPlayer then create_esp(p) end
+end)
+Players.PlayerRemoving:Connect(function(p)
+    remove_esp(p)
+end)
+
+-- Main panel
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 290, 0, 370)
-main.Position = UDim2.new(0.5, -145, 0.5, -185)
+main.Size = UDim2.new(0, 300, 0, 430)
+main.Position = UDim2.new(0.5, -150, 0.5, -215)
 main.BackgroundColor3 = Color3.fromRGB(250, 250, 252)
 main.BackgroundTransparency = 0.04
 main.BorderSizePixel = 0
@@ -105,20 +165,20 @@ topCorner.Parent = topBar
 for i = 1, 5 do
     local stripe = Instance.new("Frame")
     stripe.Size = UDim2.new(0, 16, 1, 0)
-    stripe.Position = UDim2.new(0, i * 48 - 20, 0, 0)
+    stripe.Position = UDim2.new(0, i * 50 - 20, 0, 0)
     stripe.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     stripe.BorderSizePixel = 0
     stripe.Parent = topBar
 end
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -50, 0, 38)
+title.Size = UDim2.new(1, -70, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "🎄  olliE // aimbot v17  🎄"
+title.Text = "🎄  olliE // aimbot v18  🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
-title.TextSize = 16
+title.TextSize = 15
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = main
 
@@ -131,6 +191,17 @@ dot.Parent = main
 local dotCorner = Instance.new("UICorner")
 dotCorner.CornerRadius = UDim.new(1, 0)
 dotCorner.Parent = dot
+
+local fpsLbl = Instance.new("TextLabel")
+fpsLbl.Size = UDim2.new(0, 50, 0, 14)
+fpsLbl.Position = UDim2.new(1, -80, 0, 12)
+fpsLbl.BackgroundTransparency = 1
+fpsLbl.Text = "60 FPS"
+fpsLbl.TextColor3 = Color3.fromRGB(140, 150, 170)
+fpsLbl.Font = Enum.Font.Gotham
+fpsLbl.TextSize = 10
+fpsLbl.TextXAlignment = Enum.TextXAlignment.Right
+fpsLbl.Parent = main
 
 local status = Instance.new("TextLabel")
 status.Size = UDim2.new(1, -36, 0, 20)
@@ -260,7 +331,10 @@ end)
 make_slider("SMOOTH", 158, 0.05, 1.0, CONFIG.smooth, true, function(v)
     CONFIG.smooth = v
 end)
-make_slider("RANGE", 204, 20, 1000, CONFIG.max_dist, false, function(v)
+make_slider("PREDICT", 204, 0, 0.3, CONFIG.prediction, true, function(v)
+    CONFIG.prediction = v
+end)
+make_slider("RANGE", 250, 20, 1000, CONFIG.max_dist, false, function(v)
     CONFIG.max_dist = v
 end)
 
@@ -311,11 +385,33 @@ local function make_toggle(label, y, default_on, callback)
     end)
 end
 
-make_toggle("TEAM CHECK", 250, CONFIG.team_check, function(v) CONFIG.team_check = v end)
+make_toggle("ESP", 296, CONFIG.esp_enabled, function(v) CONFIG.esp_enabled = v end)
+make_toggle("TEAM CHECK", 326, CONFIG.team_check, function(v) CONFIG.team_check = v end)
+
+-- Part selector button
+local partBtn = Instance.new("TextButton")
+partBtn.Size = UDim2.new(1, -36, 0, 26)
+partBtn.Position = UDim2.new(0, 18, 0, 358)
+partBtn.BackgroundColor3 = Color3.fromRGB(210, 40, 50)
+partBtn.Text = "TARGET: " .. CONFIG.part
+partBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+partBtn.Font = Enum.Font.GothamBold
+partBtn.TextSize = 12
+partBtn.BorderSizePixel = 0
+partBtn.Parent = main
+local pbCorner = Instance.new("UICorner")
+pbCorner.CornerRadius = UDim.new(0, 6)
+pbCorner.Parent = partBtn
+
+partBtn.MouseButton1Click:Connect(function()
+    part_idx = part_idx % #PARTS + 1
+    CONFIG.part = PARTS[part_idx]
+    partBtn.Text = "TARGET: " .. CONFIG.part
+end)
 
 local footer = Instance.new("TextLabel")
-footer.Size = UDim2.new(1, -36, 0, 24)
-footer.Position = UDim2.new(0, 18, 0, 320)
+footer.Size = UDim2.new(1, -36, 0, 20)
+footer.Position = UDim2.new(0, 18, 0, 396)
 footer.BackgroundTransparency = 1
 footer.Text = "❄  V  aim  |  TAB  gui  ❄"
 footer.TextColor3 = Color3.fromRGB(160, 140, 160)
@@ -414,18 +510,24 @@ local function set_scriptable(on)
     end
 end
 
-local function aim_at(target_pos)
+local function aim_at(target_pos, target_player)
     local cam_pos = Camera.CFrame.Position
-    local dir = target_pos - cam_pos
+    local part = get_part(target_player.Character, CONFIG.part)
+    local predicted = target_pos
 
-    local target_cf = CFrame.lookAt(cam_pos, target_pos)
+    if part and CONFIG.prediction > 0 and part.AssemblyLinearVelocity.Magnitude > 2 then
+        local dist = (target_pos - cam_pos).Magnitude
+        local flight = math.clamp(dist / 200, 0, CONFIG.prediction)
+        predicted = target_pos + part.AssemblyLinearVelocity * flight
+    end
+
+    local target_cf = CFrame.lookAt(cam_pos, predicted)
     if CONFIG.smooth >= 1 then
         Camera.CFrame = target_cf
     else
         Camera.CFrame = Camera.CFrame:Lerp(target_cf, CONFIG.smooth)
     end
 
-    -- Sync character yaw to camera yaw so W/S always follows where you look
     local char = LocalPlayer.Character
     if char then
         local root = char:FindFirstChild("HumanoidRootPart")
@@ -451,13 +553,57 @@ local function restore_character()
     end
 end
 
-RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value + 1, function()
+local fps_accum = 0
+local fps_frames = 0
+local last_fps_time = tick()
+
+RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value + 1, function(dt)
+    fps_accum += dt
+    fps_frames += 1
+    if tick() - last_fps_time >= 0.5 then
+        fpsLbl.Text = string.format("%d FPS", math.floor(fps_frames / fps_accum))
+        fps_accum = 0
+        fps_frames = 0
+        last_fps_time = tick()
+    end
+
+    -- ESP update for every player
+    if CONFIG.esp_enabled then
+        for player, box in pairs(esp_boxes) do
+            local char = player.Character
+            local head = char and char:FindFirstChild("Head")
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if head and root and hum and hum.Health > 0 then
+                local top, top_on = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 1, 0))
+                local bottom, bot_on = Camera:WorldToViewportPoint(root.Position - Vector3.new(0, 3, 0))
+                if top_on and bot_on then
+                    local height = math.abs(bottom.Y - top.Y)
+                    local width = height * 0.55
+                    box.Size = UDim2.new(0, width, 0, height)
+                    box.Position = UDim2.new(0, top.X - width / 2, 0, top.Y)
+                    box.Visible = true
+                    if esp_healths[player] then
+                        esp_healths[player].Size = UDim2.new(1, 0, hum.Health / hum.MaxHealth, 0)
+                    end
+                else
+                    box.Visible = false
+                end
+            else
+                box.Visible = false
+            end
+        end
+    else
+        for _, box in pairs(esp_boxes) do
+            box.Visible = false
+        end
+    end
+
     if not CONFIG.enabled or not CONFIG.aim_active then
         set_scriptable(false)
         restore_character()
         current_target = nil
         current_part = nil
-        targetBox.Visible = false
         fovCircle.Visible = false
         dot.BackgroundColor3 = Color3.fromRGB(255, 80, 80)
         status.Text = "IDLE"
@@ -486,7 +632,6 @@ RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value
         if p then
             current_target = p
             current_part = part
-            print("[olliE] Locked onto:", p.Name)
         end
     end
 
@@ -494,20 +639,8 @@ RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value
         local part = get_part(current_target.Character, CONFIG.part)
         if part then
             current_part = part
-            local screen_pos, on_screen = Camera:WorldToViewportPoint(part.Position)
-            if on_screen then
-                local dist = (part.Position - Camera.CFrame.Position).Magnitude
-                local box_size = math.clamp(2400 / math.max(dist, 4), 14, 120)
-                targetBox.Size = UDim2.new(0, box_size, 0, box_size)
-                targetBox.Position = UDim2.new(0, screen_pos.X - box_size / 2, 0, screen_pos.Y - box_size / 2)
-                targetBox.Visible = true
-            else
-                targetBox.Visible = false
-            end
-            aim_at(part.Position)
+            aim_at(part.Position, current_target)
         end
-    else
-        targetBox.Visible = false
     end
 
     fovCircle.Visible = true
@@ -539,4 +672,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Aimbot v17 loaded. V = aim, Tab = GUI.")
+print("[olliE] Aimbot v18 loaded. V = aim, Tab = GUI.")

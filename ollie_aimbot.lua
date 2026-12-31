@@ -1,5 +1,4 @@
--- olliE Aura v32 — small, bulletproof, HP ESP over head, clean swing
-print("V32 LOADED START")
+print("=== V33 EXECUTED ===")
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -12,15 +11,19 @@ pcall(function() RunService:UnbindFromRenderStep("olliE_Aura") end)
 pcall(function() RunService:UnbindFromRenderStep("olliE_KillAuraLoop") end)
 pcall(function() RunService:UnbindFromRenderStep("olliE_AimbotLoop") end)
 
-local pg = LP:WaitForChild("PlayerGui")
-for _, c in ipairs(pg:GetChildren()) do
-    if c.Name:match("^olliE_") then c:Destroy() end
+-- Destroy any old olliE or AURA GUI anywhere
+local function nuke(parent)
+    pcall(function()
+        for _, c in ipairs(parent:GetChildren()) do
+            local n = c.Name:lower()
+            if n:find("olli") or n:find("aura") then
+                pcall(function() c:Destroy() end)
+            end
+        end
+    end)
 end
-pcall(function()
-    for _, c in ipairs(game:GetService("CoreGui"):GetChildren()) do
-        if c.Name:match("^olliE_") then c:Destroy() end
-    end
-end)
+nuke(LP:WaitForChild("PlayerGui"))
+pcall(function() nuke(game:GetService("CoreGui")) end)
 
 local C = {
     on = false, esp = true, range = 160, atk = 15,
@@ -33,11 +36,11 @@ local pi = 1
 local target, lastAtk, ctrlsOff, savedSpd, savedCam = nil, 0, false, nil, nil
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aura_v32"
+gui.Name = "olliE_Aura_v33"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
-gui.Parent = pg
+gui.Parent = LP:WaitForChild("PlayerGui")
 
 local fov = Instance.new("Frame")
 fov.Size = UDim2.new(0, 600, 0, 600)
@@ -50,9 +53,6 @@ fovS.Color = Color3.fromRGB(200, 35, 45)
 fovS.Thickness = 2
 fovS.Transparency = 0.25
 fovS.Parent = fov
-local fovC = Instance.new("UICorner")
-fovC.CornerRadius = UDim.new(1, 0)
-fovC.Parent = fov
 
 local esp = {}
 
@@ -104,10 +104,10 @@ Players.PlayerRemoving:Connect(function(p)
     if esp[p] then esp[p].box:Destroy(); esp[p] = nil end
 end)
 
--- Small GUI
+-- Panel
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 280, 0, 320)
-main.Position = UDim2.new(0.5, -140, 0.5, -160)
+main.Size = UDim2.new(0, 280, 0, 340)
+main.Position = UDim2.new(0.5, -140, 0.5, -170)
 main.BackgroundColor3 = Color3.fromRGB(250, 250, 252)
 main.BorderSizePixel = 0
 main.Active = true
@@ -125,7 +125,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -36, 0, 30)
 title.Position = UDim2.new(0, 18, 0, 10)
 title.BackgroundTransparency = 1
-title.Text = "🎄 olliE // AURA v32 🎄"
+title.Text = "🎄 olliE // AURA v33 🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 14
@@ -564,4 +564,4 @@ WS:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Cam = WS.CurrentCamera
 end)
 
-print("V32 LOADED OK")
+print("=== V33 LOADED OK ===")

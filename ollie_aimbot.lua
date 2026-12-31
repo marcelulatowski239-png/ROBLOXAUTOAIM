@@ -1,5 +1,4 @@
 print("✅ V54 2027 START")
-
 local P = game:GetService("Players")
 local RS = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -14,7 +13,6 @@ for _, n in ipairs({"olliE_Aura","olliE_AuraLoop","olliE_KillAuraLoop","olliE_Ai
     pcall(function() RS:UnbindFromRenderStep(n) end)
 end
 
--- usuń blur i blokuj nowym
 pcall(function()
     for _, c in ipairs(Lighting:GetChildren()) do
         if c:IsA("BlurEffect") then c:Destroy() end
@@ -28,14 +26,12 @@ pcall(function()
     end)
 end)
 
--- eq / pasek życia / lista graczy włączone
 pcall(function()
     SG:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
     SG:SetCoreGuiEnabled(Enum.CoreGuiType.Health, true)
     SG:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true)
 end)
 
--- usuń TYLKO nasze stare GUI
 local pg = LP:WaitForChild("PlayerGui")
 for _, c in ipairs(pg:GetChildren()) do
     if c:IsA("ScreenGui") then
@@ -53,7 +49,6 @@ local lastEquip = 0
 local oldSpd = nil
 local ctrlOff = false
 
--- GUI 2027
 local gui = Instance.new("ScreenGui")
 gui.Name = "olliE_2027_v54"
 gui.ResetOnSpawn = false
@@ -198,7 +193,6 @@ ny.TextSize = 12
 ny.TextXAlignment = Enum.TextXAlignment.Center
 ny.Parent = panel
 
--- ESP
 local esp = {}
 local function mkESP(p)
     if p == LP then return end
@@ -296,7 +290,6 @@ local function equipOnce()
     end
 end
 
--- JEDEN cios na cykl, dopiero gdy pasek cooldownu się naładuje
 local function swingOnce(part)
     local now = tick()
     if now < nextSwing then return end

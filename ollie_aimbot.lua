@@ -1,4 +1,4 @@
-print("V35 START")
+print("V36 START")
 local P = game:GetService("Players")
 local RS = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -13,23 +13,24 @@ pcall(function() RS:UnbindFromRenderStep("olliE_AimbotLoop") end)
 
 local pg = LP:WaitForChild("PlayerGui")
 for _, c in ipairs(pg:GetChildren()) do
-    if c.Name:lower():find("olli") or c.Name:lower():find("aura") then
+    local n = c.Name:lower()
+    if n:find("olli") or n:find("aura") then
         pcall(function() c:Destroy() end)
     end
 end
 
-local C = { on = false, range = 160, atk = 14, cps = 9, follow = true, speed = 32 }
+local C = { on = false, range = 160, atk = 16, cps = 10, follow = true, speed = 34 }
 local tgt, lastAtk, ctrlOff, spd, oldCam = nil, 0, false, nil, nil
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_v35"
+gui.Name = "olliE_v36"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
 gui.Parent = pg
 
 local panel = Instance.new("Frame")
-panel.Size = UDim2.new(0, 200, 0, 120)
+panel.Size = UDim2.new(0, 210, 0, 118)
 panel.Position = UDim2.new(0, 20, 0, 80)
 panel.BackgroundColor3 = Color3.fromRGB(250, 250, 252)
 panel.BorderSizePixel = 0
@@ -48,7 +49,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -16, 0, 24)
 title.Position = UDim2.new(0, 8, 0, 6)
 title.BackgroundTransparency = 1
-title.Text = "🎄 olliE KILL AURA v35"
+title.Text = "🎄 olliE KILL AURA v36"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 13
@@ -81,14 +82,13 @@ local info = Instance.new("TextLabel")
 info.Size = UDim2.new(1, -16, 0, 18)
 info.Position = UDim2.new(0, 8, 0, 68)
 info.BackgroundTransparency = 1
-info.Text = "Range 160 | Atk 14 | CPS 9"
+info.Text = "R 160 | Atk 16 | CPS 10"
 info.TextColor3 = Color3.fromRGB(140, 140, 160)
 info.Font = Enum.Font.Gotham
 info.TextSize = 10
 info.TextXAlignment = Enum.TextXAlignment.Left
 info.Parent = panel
 
--- ESP
 local esp = {}
 local function mk(p)
     if p == LP then return end
@@ -138,7 +138,7 @@ end
 local function aimPart(p)
     local c = p.Character
     if not c then return nil end
-    return c:FindFirstChild("UpperTorso") or c:FindFirstChild("HumanoidRootPart") or c:FindFirstChild("Head")
+    return c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso") or c:FindFirstChild("HumanoidRootPart") or c:FindFirstChild("Head")
 end
 
 local function valid(p)
@@ -149,18 +149,9 @@ local function valid(p)
     return h and h.Health > 0
 end
 
-local function los(from, p, part)
-    local rp = RaycastParams.new()
-    rp.FilterType = Enum.RaycastFilterType.Exclude
-    rp.FilterDescendantsInstances = { LP.Character, p.Character }
-    return WS:Raycast(from, part.Position - from, rp) == nil
-end
-
 local function pick()
     local mr = rootOf(LP)
-    local mh = LP.Character and LP.Character:FindFirstChild("Head")
     local orig = mr and mr.Position or Cam.CFrame.Position
-    local eye = mh and mh.Position or orig
     local sc = Cam.ViewportSize / 2
     local best, bs = nil, math.huge
     for _, p in ipairs(P:GetPlayers()) do
@@ -170,8 +161,8 @@ local function pick()
                 local d = (part.Position - orig).Magnitude
                 if d >= 1 and d <= C.range then
                     local sp, on = Cam:WorldToViewportPoint(part.Position)
-                    local cd = on and math.sqrt((sp.X - sc.X)^2 + (sp.Y - sc.Y)^2) or 9999
-                    local score = d * 0.5 + cd * 1.5 + (los(eye, p, part) and 0 or 350) + (on and 0 or 200)
+                    local cd = on and math.sqrt((sp.X - sc.X)^2 + (sp.Y - sc.Y)^2) or 3000
+                    local score = d * 0.4 + cd * 1.4 + (on and 0 or 500)
                     if score < bs then bs = score; best = p end
                 end
             end
@@ -205,42 +196,43 @@ local function setCtrl(off)
 end
 
 local function lockOn(part)
-    pcall(function() Cam.CFrame = CFrame.lookAt(Cam.CFrame.Position, part.Position) end)
+    pcall(function()
+        Cam.CFrame = CFrame.lookAt(Cam.CFrame.Position, part.Position)
+    end)
     pcall(function()
         local ch = LP.Character
         if not ch then return end
         local root = ch:FindFirstChild("HumanoidRootPart")
-        local head = ch:FindFirstChild("Head")
         local hum = ch:FindFirstChildOfClass("Humanoid")
         if root then
             local dir = part.Position - root.Position
             local flat = Vector3.new(dir.X, 0, dir.Z)
-            if flat.Magnitude > 0.001 then
+            if flat.Magnitude > 0.01 then
                 root.CFrame = CFrame.lookAt(root.Position, root.Position + flat.Unit)
             end
             if hum then hum.AutoRotate = false end
-        end
-        if head and head:FindFirstChild("Neck") then
-            local dir = part.Position - head.Position
-            local yaw = math.atan2(-dir.X, -dir.Z)
-            local pitch = math.asin(math.clamp(dir.Unit.Y, -1, 1))
-            head.Neck.C0 = CFrame.new(0, 0.8, 0) * CFrame.Angles(pitch, yaw, 0)
         end
     end)
 end
 
 local function swing(part, dist)
     if dist > C.atk then return end
-    local to = (part.Position - Cam.CFrame.Position).Unit
-    if Cam.CFrame.LookVector:Dot(to) < 0.985 then return end
     local now = tick()
     if now - lastAtk < 1 / math.max(C.cps, 1) then return end
     lastAtk = now
-    local tool = LP.Character and LP.Character:FindFirstChildOfClass("Tool")
-    if tool then pcall(function() tool:Activate() end) end
+
+    local ch = LP.Character
+    if ch then
+        local tool = ch:FindFirstChildOfClass("Tool")
+        if tool then pcall(function() tool:Activate() end) end
+    end
+
     pcall(function()
         local sp, on = Cam:WorldToViewportPoint(part.Position)
-        if on then VU:CaptureController(); VU:ClickButton1(Vector2.new(sp.X, sp.Y)) end
+        if on then
+            VU:CaptureController()
+            VU:ClickButton1(Vector2.new(sp.X, sp.Y))
+        end
     end)
 end
 
@@ -252,15 +244,19 @@ local function chase(p)
         local hum = ch:FindFirstChildOfClass("Humanoid")
         local tr = rootOf(p)
         if not root or not hum or not tr then return end
+
         local diff = tr.Position - root.Position
         local flat = Vector3.new(diff.X, 0, diff.Z)
         local d = flat.Magnitude
+
         if C.follow then
             if not spd then spd = hum.WalkSpeed end
             hum.WalkSpeed = C.speed
-            if d > C.atk * 0.85 then
+            if d > C.atk * 0.75 then
                 hum:Move(flat.Unit, false)
-                if diff.Y > 3.2 and hum.FloorMaterial ~= Enum.Material.Air then hum.Jump = true end
+                if diff.Y > 3.2 and hum.FloorMaterial ~= Enum.Material.Air then
+                    hum.Jump = true
+                end
             else
                 hum:Move(Vector3.zero, false)
             end
@@ -273,12 +269,10 @@ local function restore()
         local ch = LP.Character
         if ch then
             local hum = ch:FindFirstChildOfClass("Humanoid")
-            local head = ch:FindFirstChild("Head")
             if hum then
                 hum.AutoRotate = true
                 if spd then hum.WalkSpeed = spd; spd = nil end
             end
-            if head and head:FindFirstChild("Neck") then head.Neck.C0 = CFrame.new(0, 0.8, 0) end
         end
     end)
 end
@@ -357,4 +351,4 @@ UIS.InputBegan:Connect(function(inp, gp)
 end)
 
 WS:GetPropertyChangedSignal("CurrentCamera"):Connect(function() Cam = WS.CurrentCamera end)
-print("V35 LOADED OK")
+print("V36 LOADED OK")

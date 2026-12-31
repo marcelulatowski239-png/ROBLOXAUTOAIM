@@ -1,4 +1,4 @@
--- olliE Roblox Aimbot v18 — prediction, ESP health/name, body sync, Christmas GUI
+-- olliE Roblox Aimbot v19 — body yaw synced + camera-relative Humanoid:Move
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -27,14 +27,12 @@ local part_idx = 1
 
 local current_target = nil
 local current_part = nil
-local current_velocity = Vector3.zero
-local last_target_pos = nil
 local saved_camera_type = nil
 
 local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aimbot_v18"
+gui.Name = "olliE_Aimbot_v19"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -63,7 +61,6 @@ local esp_boxes = {}
 local esp_labels = {}
 local esp_healths = {}
 
--- ESP tracker drawing for one player
 local function create_esp(player)
     local box = Instance.new("Frame")
     box.Name = "olliE_ESP_" .. player.Name
@@ -123,7 +120,7 @@ Players.PlayerRemoving:Connect(function(p)
     remove_esp(p)
 end)
 
--- Main panel
+-- Panel
 local main = Instance.new("Frame")
 main.Size = UDim2.new(0, 300, 0, 430)
 main.Position = UDim2.new(0.5, -150, 0.5, -215)
@@ -175,7 +172,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -70, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "🎄  olliE // aimbot v18  🎄"
+title.Text = "🎄  olliE // aimbot v19  🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 15
@@ -388,7 +385,6 @@ end
 make_toggle("ESP", 296, CONFIG.esp_enabled, function(v) CONFIG.esp_enabled = v end)
 make_toggle("TEAM CHECK", 326, CONFIG.team_check, function(v) CONFIG.team_check = v end)
 
--- Part selector button
 local partBtn = Instance.new("TextButton")
 partBtn.Size = UDim2.new(1, -36, 0, 26)
 partBtn.Position = UDim2.new(0, 18, 0, 358)
@@ -528,6 +524,7 @@ local function aim_at(target_pos, target_player)
         Camera.CFrame = Camera.CFrame:Lerp(target_cf, CONFIG.smooth)
     end
 
+    -- Body follows camera yaw
     local char = LocalPlayer.Character
     if char then
         local root = char:FindFirstChild("HumanoidRootPart")
@@ -541,6 +538,32 @@ local function aim_at(target_pos, target_player)
             end
         end
     end
+end
+
+-- Read WASD and push Humanoid:Move in camera-relative direction every aim frame,
+-- so forward is always where the camera looks — no flip after 180° turn.
+local function apply_manual_movement()
+    local char = LocalPlayer.Character
+    if not char then return end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if not hum then return end
+
+    local fwd = (UserInputService:IsKeyDown(Enum.KeyCode.W) and 1 or 0)
+             - (UserInputService:IsKeyDown(Enum.KeyCode.S) and 1 or 0)
+    local side = (UserInputService:IsKeyDown(Enum.KeyCode.D) and 1 or 0)
+               - (UserInputService:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
+
+    if fwd == 0 and side == 0 then
+        hum:Move(Vector3.zero, false)
+        return
+    end
+
+    local cam_cf = Camera.CFrame
+    local flat_fwd = Vector3.new(cam_cf.LookVector.X, 0, cam_cf.LookVector.Z).Unit
+    local flat_right = Vector3.new(cam_cf.RightVector.X, 0, cam_cf.RightVector.Z).Unit
+    local dir = (flat_fwd * fwd + flat_right * side).Unit
+
+    hum:Move(dir, false)
 end
 
 local function restore_character()
@@ -567,7 +590,6 @@ RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value
         last_fps_time = tick()
     end
 
-    -- ESP update for every player
     if CONFIG.esp_enabled then
         for player, box in pairs(esp_boxes) do
             local char = player.Character
@@ -643,6 +665,8 @@ RunService:BindToRenderStep("olliE_AimbotLoop", Enum.RenderPriority.Camera.Value
         end
     end
 
+    apply_manual_movement()
+
     fovCircle.Visible = true
     dot.BackgroundColor3 = Color3.fromRGB(0, 180, 90)
     status.Text = "LOCKED"
@@ -672,4 +696,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Aimbot v18 loaded. V = aim, Tab = GUI.")
+print("[olliE] Aimbot v19 loaded. V = aim, Tab = GUI.")

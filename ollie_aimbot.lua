@@ -1,22 +1,23 @@
--- olliE Roblox Kill Aura v27 — kills old loops + GUIs, clean single swing, real follow
-pcall(function() RunService:UnbindFromRenderStep("olliE_KillAuraLoop") end)
-pcall(function() RunService:UnbindFromRenderStep("olliE_AimbotLoop") end)
-
+-- olliE Roblox Kill Aura v29 — pcall-guarded loop, safe neck, clean swing, real follow
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+pcall(function() RunService:UnbindFromRenderStep("olliE_KillAuraLoop") end)
+pcall(function() RunService:UnbindFromRenderStep("olliE_AimbotLoop") end)
+
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 
--- Wipe every old olliE GUI
-local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
-for _, child in ipairs(gui_parent:GetChildren()) do
-    if child.Name:match("^olliE_") then child:Destroy() end
-end
-local core = game:GetService("CoreGui")
 pcall(function()
+    local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
+    for _, child in ipairs(gui_parent:GetChildren()) do
+        if child.Name:match("^olliE_") then child:Destroy() end
+    end
+end)
+pcall(function()
+    local core = game:GetService("CoreGui")
     for _, child in ipairs(core:GetChildren()) do
         if child.Name:match("^olliE_") then child:Destroy() end
     end
@@ -44,8 +45,9 @@ local controls_disabled = false
 local saved_walkspeed = nil
 local saved_cam_type = nil
 
+local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_KillAura_v27"
+gui.Name = "olliE_KillAura_v29"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
@@ -168,7 +170,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -70, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "🎄  olliE // KILL AURA v27  🎄"
+title.Text = "🎄  olliE // KILL AURA v29  🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 14
@@ -452,17 +454,19 @@ local function find_target()
 end
 
 local function set_scriptable(on)
-    if on then
-        if Camera.CameraType ~= Enum.CameraType.Scriptable then
-            saved_cam_type = Camera.CameraType
-            Camera.CameraType = Enum.CameraType.Scriptable
+    pcall(function()
+        if on then
+            if Camera.CameraType ~= Enum.CameraType.Scriptable then
+                saved_cam_type = Camera.CameraType
+                Camera.CameraType = Enum.CameraType.Scriptable
+            end
+        else
+            if saved_cam_type and Camera.CameraType == Enum.CameraType.Scriptable then
+                Camera.CameraType = saved_cam_type
+            end
+            saved_cam_type = nil
         end
-    else
-        if saved_cam_type and Camera.CameraType == Enum.CameraType.Scriptable then
-            Camera.CameraType = saved_cam_type
-        end
-        saved_cam_type = nil
-    end
+    end)
 end
 
 local function set_controls_disabled(disable)
@@ -479,28 +483,32 @@ local function set_controls_disabled(disable)
 end
 
 local function lock_camera_and_body(target_pos)
-    local cam_pos = Camera.CFrame.Position
-    local target_cf = CFrame.lookAt(cam_pos, target_pos)
-    Camera.CFrame = Camera.CFrame:Lerp(target_cf, 0.6)
+    pcall(function()
+        local cam_pos = Camera.CFrame.Position
+        local target_cf = CFrame.lookAt(cam_pos, target_pos)
+        Camera.CFrame = Camera.CFrame:Lerp(target_cf, 0.6)
+    end)
 
-    local char = LocalPlayer.Character
-    if not char then return end
-    local root = char:FindFirstChild("HumanoidRootPart")
-    local head = char:FindFirstChild("Head")
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    if root then
-        local dir = target_pos - root.Position
-        local flat = Vector3.new(dir.X, 0, dir.Z)
-        if flat.Magnitude > 0.01 then
-            root.CFrame = CFrame.lookAt(root.Position, root.Position + flat.Unit)
+    pcall(function()
+        local char = LocalPlayer.Character
+        if not char then return end
+        local root = char:FindFirstChild("HumanoidRootPart")
+        local head = char:FindFirstChild("Head")
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if root then
+            local dir = target_pos - root.Position
+            local flat = Vector3.new(dir.X, 0, dir.Z)
+            if flat.Magnitude > 0.01 then
+                root.CFrame = CFrame.lookAt(root.Position, root.Position + flat.Unit)
+            end
+            if hum then hum.AutoRotate = false end
         end
-        if hum then hum.AutoRotate = false end
-    end
-    if head and head:FindFirstChild("Neck") then
-        local dir = target_pos - head.Position
-        local pitch = math.asin(math.clamp(dir.Unit.Y, -1, 1)) * 0.55
-        head.Neck.C0 = CFrame.new(0, 0.8, 0) * CFrame.Angles(pitch, 0, 0)
-    end
+        if head and head:FindFirstChild("Neck") then
+            local dir = target_pos - head.Position
+            local pitch = math.asin(math.clamp(dir.Unit.Y, -1, 1)) * 0.55
+            head.Neck.C0 = CFrame.new(0, 0.8, 0) * CFrame.Angles(pitch, 0, 0)
+        end
+    end)
 end
 
 local function swing_once()
@@ -513,91 +521,98 @@ local function swing_once()
     local tool = char:FindFirstChildOfClass("Tool")
     if tool then
         pcall(function() tool:Activate() end)
-    else
-        pcall(function() mouse1click() end)
     end
+    pcall(function()
+        if mouse1click then mouse1click() end
+    end)
 end
 
 local function chase_and_swing(target_player)
-    local char = LocalPlayer.Character
-    if not char then return end
-    local root = char:FindFirstChild("HumanoidRootPart")
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    if not root or not hum then return end
-    local tr = target_player.Character and target_player.Character:FindFirstChild("HumanoidRootPart")
-    if not tr then return end
+    pcall(function()
+        local char = LocalPlayer.Character
+        if not char then return end
+        local root = char:FindFirstChild("HumanoidRootPart")
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if not root or not hum then return end
+        local tr = target_player.Character and target_player.Character:FindFirstChild("HumanoidRootPart")
+        if not tr then return end
 
-    local diff = tr.Position - root.Position
-    local flat = Vector3.new(diff.X, 0, diff.Z)
-    local dist = flat.Magnitude
+        local diff = tr.Position - root.Position
+        local flat = Vector3.new(diff.X, 0, diff.Z)
+        local dist = flat.Magnitude
 
-    if CONFIG.follow then
-        if not saved_walkspeed then saved_walkspeed = hum.WalkSpeed end
-        hum.WalkSpeed = CONFIG.walk_speed
-        if dist > CONFIG.attack_range * 0.8 then
-            hum:Move(flat.Unit, false)
-            if diff.Y > 3.5 and hum.FloorMaterial ~= Enum.Material.Air then
-                hum.Jump = true
+        if CONFIG.follow then
+            if not saved_walkspeed then saved_walkspeed = hum.WalkSpeed end
+            hum.WalkSpeed = CONFIG.walk_speed
+            if dist > CONFIG.attack_range * 0.8 then
+                hum:Move(flat.Unit, false)
+                if diff.Y > 3.5 and hum.FloorMaterial ~= Enum.Material.Air then
+                    hum.Jump = true
+                end
+            else
+                hum:Move(Vector3.zero, false)
             end
         else
             hum:Move(Vector3.zero, false)
         end
-    else
-        hum:Move(Vector3.zero, false)
-    end
 
-    if dist <= CONFIG.attack_range then
-        swing_once()
-    end
+        if dist <= CONFIG.attack_range then
+            swing_once()
+        end
+    end)
 end
 
 local function restore_character()
-    local char = LocalPlayer.Character
-    if char then
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        local head = char:FindFirstChild("Head")
-        if hum then
-            hum.AutoRotate = true
-            if saved_walkspeed then
-                hum.WalkSpeed = saved_walkspeed
-                saved_walkspeed = nil
+    pcall(function()
+        local char = LocalPlayer.Character
+        if char then
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local head = char:FindFirstChild("Head")
+            if hum then
+                hum.AutoRotate = true
+                if saved_walkspeed then
+                    hum.WalkSpeed = saved_walkspeed
+                    saved_walkspeed = nil
+                end
+            end
+            if head and head:FindFirstChild("Neck") then
+                head.Neck.C0 = CFrame.new(0, 0.8, 0)
             end
         end
-        if head and head:FindFirstChild("Neck") then
-            head.Neck.C0 = CFrame.new(0, 0.8, 0)
-        end
-    end
+    end)
 end
 
 RunService:BindToRenderStep("olliE_KillAuraLoop", Enum.RenderPriority.Camera.Value + 1, function(dt)
-    if CONFIG.esp_enabled then
-        for player, box in pairs(esp_boxes) do
-            local char = player.Character
-            local head = char and char:FindFirstChild("Head")
-            local root = char and char:FindFirstChild("HumanoidRootPart")
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if head and root and hum and hum.Health > 0 then
-                local top, ok1 = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 1, 0))
-                local bot, ok2 = Camera:WorldToViewportPoint(root.Position - Vector3.new(0, 3, 0))
-                if ok1 and ok2 then
-                    local h = math.abs(bot.Y - top.Y)
-                    local w = h * 0.55
-                    box.Size = UDim2.new(0, w, 0, h)
-                    box.Position = UDim2.new(0, top.X - w / 2, 0, top.Y)
-                    box.Visible = true
-                    if esp_healths[player] then
-                        esp_healths[player].Size = UDim2.new(1, 0, hum.Health / hum.MaxHealth, 0)
+    pcall(function()
+        if CONFIG.esp_enabled then
+            for player, box in pairs(esp_boxes) do
+                local char = player.Character
+                local head = char and char:FindFirstChild("Head")
+                local root = char and char:FindFirstChild("HumanoidRootPart")
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                if head and root and hum and hum.Health > 0 then
+                    local top, ok1 = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 1, 0))
+                    local bot, ok2 = Camera:WorldToViewportPoint(root.Position - Vector3.new(0, 3, 0))
+                    if ok1 and ok2 then
+                        local h = math.abs(bot.Y - top.Y)
+                        local w = h * 0.55
+                        box.Size = UDim2.new(0, w, 0, h)
+                        box.Position = UDim2.new(0, top.X - w / 2, 0, top.Y)
+                        box.Visible = true
+                        if esp_healths[player] then
+                            esp_healths[player].Size = UDim2.new(1, 0, hum.Health / hum.MaxHealth, 0)
+                        end
+                    else
+                        box.Visible = false
                     end
                 else
                     box.Visible = false
                 end
-            else
-                box.Visible = false
             end
+        else
+            for _, box in pairs(esp_boxes) do box.Visible = false end
         end
-    else
-        for _, box in pairs(esp_boxes) do box.Visible = false end
-    end
+    end)
 
     if not CONFIG.aura_active then
         set_scriptable(false)
@@ -615,30 +630,32 @@ RunService:BindToRenderStep("olliE_KillAuraLoop", Enum.RenderPriority.Camera.Val
     set_scriptable(true)
     set_controls_disabled(true)
 
-    if current_target then
-        local ok = is_valid_target(current_target)
-        if ok then
-            local r = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-            local tp = get_part(current_target.Character, CONFIG.part)
-            if not r or not tp or (tp.Position - r.Position).Magnitude > CONFIG.max_dist then
-                ok = false
+    pcall(function()
+        if current_target then
+            local ok = is_valid_target(current_target)
+            if ok then
+                local r = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                local tp = get_part(current_target.Character, CONFIG.part)
+                if not r or not tp or (tp.Position - r.Position).Magnitude > CONFIG.max_dist then
+                    ok = false
+                end
+            end
+            if not ok then current_target = nil end
+        end
+
+        if not current_target then
+            local p = find_target()
+            if p then current_target = p end
+        end
+
+        if current_target then
+            local part = get_part(current_target.Character, CONFIG.part)
+            if part then
+                lock_camera_and_body(part.Position)
+                chase_and_swing(current_target)
             end
         end
-        if not ok then current_target = nil end
-    end
-
-    if not current_target then
-        local p = find_target()
-        if p then current_target = p end
-    end
-
-    if current_target then
-        local part = get_part(current_target.Character, CONFIG.part)
-        if part then
-            lock_camera_and_body(part.Position)
-            chase_and_swing(current_target)
-        end
-    end
+    end)
 
     fovCircle.Visible = true
     dot.BackgroundColor3 = Color3.fromRGB(0, 180, 90)
@@ -669,4 +686,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Kill Aura v27 loaded. V = aura, TAB = GUI.")
+print("[olliE] Kill Aura v29 loaded. V = aura, TAB = GUI.")

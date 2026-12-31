@@ -1,4 +1,5 @@
-print("✅ V54 2027 START")
+print("✅ V55 2027 START")
+
 local P = game:GetService("Players")
 local RS = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -13,6 +14,7 @@ for _, n in ipairs({"olliE_Aura","olliE_AuraLoop","olliE_KillAuraLoop","olliE_Ai
     pcall(function() RS:UnbindFromRenderStep(n) end)
 end
 
+-- usuń blur i blokuj nowym
 pcall(function()
     for _, c in ipairs(Lighting:GetChildren()) do
         if c:IsA("BlurEffect") then c:Destroy() end
@@ -26,12 +28,14 @@ pcall(function()
     end)
 end)
 
+-- eq / pasek życia / lista graczy włączone
 pcall(function()
     SG:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
     SG:SetCoreGuiEnabled(Enum.CoreGuiType.Health, true)
     SG:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true)
 end)
 
+-- usuń TYLKO nasze stare GUI
 local pg = LP:WaitForChild("PlayerGui")
 for _, c in ipairs(pg:GetChildren()) do
     if c:IsA("ScreenGui") then
@@ -42,15 +46,16 @@ for _, c in ipairs(pg:GetChildren()) do
     end
 end
 
-local C = { on = true, range = 160, atk = 10, cooldown = 0.65, follow = true, speed = 28, esp = true }
+-- cooldown 0.85s = pasek miecza w Lifesteal zdąży się naładować
+local C = { on = true, range = 160, atk = 10, cooldown = 0.85, follow = true, speed = 28, esp = true }
 local tgt = nil
 local nextSwing = 0
-local lastEquip = 0
 local oldSpd = nil
 local ctrlOff = false
 
+-- GUI 2027
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_2027_v54"
+gui.Name = "olliE_2027_v55"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
@@ -87,7 +92,7 @@ local st = Instance.new("TextLabel")
 st.Size = UDim2.new(1, -20, 0, 16)
 st.Position = UDim2.new(0, 10, 0, 34)
 st.BackgroundTransparency = 1
-st.Text = "AURA ON | FOLLOW ON"
+st.Text = "AURA ON | SWING: READY"
 st.TextColor3 = Color3.fromRGB(0, 255, 160)
 st.Font = Enum.Font.GothamBold
 st.TextSize = 11
@@ -177,8 +182,8 @@ espBtn = mkBtn("ESP: ON", 12, 108, 118, Color3.fromRGB(0, 140, 75), function()
 end)
 
 local cdBtn
-cdBtn = mkBtn("CD: 0.65s", 138, 108, 118, Color3.fromRGB(70, 70, 120), function()
-    C.cooldown = (C.cooldown == 0.65) and 0.5 or 0.65
+cdBtn = mkBtn("CD: 0.85s", 138, 108, 118, Color3.fromRGB(70, 70, 120), function()
+    C.cooldown = (C.cooldown == 0.85) and 0.7 or 0.85
     cdBtn.Text = string.format("CD: %.2fs", C.cooldown)
 end)
 
@@ -193,6 +198,7 @@ ny.TextSize = 12
 ny.TextXAlignment = Enum.TextXAlignment.Center
 ny.Parent = panel
 
+-- ESP
 local esp = {}
 local function mkESP(p)
     if p == LP then return end
@@ -272,40 +278,11 @@ local function pickTarget()
     return best
 end
 
-local function equipOnce()
-    local ch = LP.Character
-    if not ch then return end
-    if ch:FindFirstChildOfClass("Tool") then return end
-    local now = tick()
-    if now - lastEquip < 1.5 then return end
-    lastEquip = now
-    local bp = LP:FindFirstChildOfClass("Backpack")
-    if bp then
-        for _, item in ipairs(bp:GetChildren()) do
-            if item:IsA("Tool") then
-                pcall(function() ch.Humanoid:EquipTool(item) end)
-                break
-            end
-        end
-    end
-end
-
-local function swingOnce(part)
+-- JEDNO czyste kliknięcie na cios; zero ruszania Tool/Backpack
+local function swingOnce()
     local now = tick()
     if now < nextSwing then return end
     nextSwing = now + C.cooldown
-
-    equipOnce()
-    local ch = LP.Character
-    if ch then
-        local tool = ch:FindFirstChildOfClass("Tool")
-        if tool then
-            pcall(function()
-                tool.Enabled = true
-                tool:Activate()
-            end)
-        end
-    end
 
     pcall(function()
         local vp = Cam.ViewportSize
@@ -314,6 +291,7 @@ local function swingOnce(part)
     end)
 end
 
+-- Kamera przez mousemoverel (aktualizuje CameraModule -> brak snapnięcia po wyłączeniu)
 local function aimCameraMousemove(part, smooth)
     local camCF = Cam.CFrame
     local toT = part.Position - camCF.Position
@@ -329,6 +307,7 @@ local function aimCameraMousemove(part, smooth)
     end)
 end
 
+-- Chodzenie i obrót całego ciała przez Humanoid (z wyłączonym PlayerModule)
 local function bodyChase(part, dt)
     pcall(function()
         local ch = LP.Character
@@ -361,6 +340,7 @@ local function bodyChase(part, dt)
     end)
 end
 
+-- RenderStep: ESP + wybór celu + celowanie kamerą
 RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function(dt)
     pcall(function()
         local myPos = (getRoot(LP) and getRoot(LP).Position) or Cam.CFrame.Position
@@ -410,11 +390,13 @@ RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function
         end
     end)
 
-    st.Text = "AURA ON | FOLLOW " .. (C.follow and "ON" or "OFF")
-    st.TextColor3 = Color3.fromRGB(0, 255, 160)
+    local ready = tick() >= nextSwing
+    st.Text = "AURA ON | SWING: " .. (ready and "READY" or "COOLDOWN")
+    st.TextColor3 = ready and Color3.fromRGB(0, 255, 160) or Color3.fromRGB(255, 200, 70)
     tl.Text = "target: " .. (tgt and tgt.Name or "none")
 end)
 
+-- Stepped: chodzenie całego ciała i bicie (po PlayerModule)
 RS.Stepped:Connect(function(dt)
     if not C.on then
         setCtrl(false)
@@ -431,7 +413,7 @@ RS.Stepped:Connect(function(dt)
         local d = (part.Position - root.Position).Magnitude
         bodyChase(part, dt)
         if d <= C.atk then
-            swingOnce(part)
+            swingOnce()
         end
     end
 end)
@@ -456,4 +438,4 @@ WS:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Cam = WS.CurrentCamera
 end)
 
-print("✅ V54 2027 LOADED OK")
+print("✅ V55 2027 LOADED OK")

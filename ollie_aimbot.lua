@@ -1,21 +1,36 @@
--- olliE Roblox Kill Aura v25 — single clean swing, real follow, head/body lock
+-- olliE Roblox Kill Aura v26 — wipes old GUI, clean single swing, real follow
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
-local VirtualUser = game:GetService("VirtualUser")
 
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
+
+-- WIPE all old olliE GUIs first
+local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
+for _, child in ipairs(gui_parent:GetChildren()) do
+    if child.Name:match("^olliE_") then
+        child:Destroy()
+    end
+end
+local core = game:GetService("CoreGui")
+pcall(function()
+    for _, child in ipairs(core:GetChildren()) do
+        if child.Name:match("^olliE_") then
+            child:Destroy()
+        end
+    end
+end)
 
 local CONFIG = {
     aura_active = false,
     esp_enabled = true,
     max_dist = 150,
     attack_range = 14,
-    cps = 10,
+    cps = 9,
     follow = true,
-    walk_speed = 32,
+    walk_speed = 30,
     part = "HumanoidRootPart",
     team_check = true,
     aura_key = Enum.KeyCode.V,
@@ -24,16 +39,14 @@ local CONFIG = {
 
 local PARTS = { "HumanoidRootPart", "UpperTorso", "Head" }
 local part_idx = 1
-
 local current_target = nil
 local last_attack = 0
 local controls_disabled = false
 local saved_walkspeed = nil
 local saved_cam_type = nil
 
-local gui_parent = LocalPlayer:WaitForChild("PlayerGui")
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_KillAura_v25"
+gui.Name = "olliE_KillAura_v26"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
@@ -107,7 +120,6 @@ Players.PlayerRemoving:Connect(function(p)
     end
 end)
 
--- Panel
 local main = Instance.new("Frame")
 main.Size = UDim2.new(0, 300, 0, 480)
 main.Position = UDim2.new(0.5, -150, 0.5, -240)
@@ -157,7 +169,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -70, 0, 38)
 title.Position = UDim2.new(0, 18, 0, 14)
 title.BackgroundTransparency = 1
-title.Text = "🎄  olliE // KILL AURA v25  🎄"
+title.Text = "🎄  olliE // KILL AURA v26  🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 14
@@ -492,7 +504,6 @@ local function lock_camera_and_body(target_pos)
     end
 end
 
--- ONE clean swing per interval: tool:Activate only, no overlapping spam
 local function swing_once()
     local now = tick()
     if now - last_attack < (1 / math.max(CONFIG.cps, 1)) then return end
@@ -504,10 +515,7 @@ local function swing_once()
     if tool then
         pcall(function() tool:Activate() end)
     else
-        pcall(function()
-            VirtualUser:CaptureController()
-            VirtualUser:ClickButton1(Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2))
-        end)
+        pcall(function() mouse1click() end)
     end
 end
 
@@ -563,7 +571,6 @@ local function restore_character()
 end
 
 RunService:BindToRenderStep("olliE_KillAuraLoop", Enum.RenderPriority.Camera.Value + 1, function(dt)
-    -- ESP
     if CONFIG.esp_enabled then
         for player, box in pairs(esp_boxes) do
             local char = player.Character
@@ -663,4 +670,4 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Camera = Workspace.CurrentCamera
 end)
 
-print("[olliE] Kill Aura v25 loaded. V = aura, TAB = GUI.")
+print("[olliE] Kill Aura v26 loaded. V = aura, TAB = GUI.")

@@ -1,9 +1,11 @@
-print("=== V33 EXECUTED ===")
+-- olliE Kill Aura v34 — zero-drift ESP, hard chest lock, verified Lifesteal swing
+print("=== V34 EXECUTED ===")
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local WS = game:GetService("Workspace")
+local VU = game:GetService("VirtualUser")
 local LP = Players.LocalPlayer
 local Cam = WS.CurrentCamera
 
@@ -11,7 +13,6 @@ pcall(function() RunService:UnbindFromRenderStep("olliE_Aura") end)
 pcall(function() RunService:UnbindFromRenderStep("olliE_KillAuraLoop") end)
 pcall(function() RunService:UnbindFromRenderStep("olliE_AimbotLoop") end)
 
--- Destroy any old olliE or AURA GUI anywhere
 local function nuke(parent)
     pcall(function()
         for _, c in ipairs(parent:GetChildren()) do
@@ -26,17 +27,15 @@ nuke(LP:WaitForChild("PlayerGui"))
 pcall(function() nuke(game:GetService("CoreGui")) end)
 
 local C = {
-    on = false, esp = true, range = 160, atk = 15,
-    cps = 9, follow = true, speed = 30,
-    part = "HumanoidRootPart", team = true,
+    on = false, esp = true, range = 160, atk = 14,
+    cps = 9, follow = true, speed = 32,
+    team = true,
 }
 
-local parts = {"HumanoidRootPart", "UpperTorso", "Head"}
-local pi = 1
 local target, lastAtk, ctrlsOff, savedSpd, savedCam = nil, 0, false, nil, nil
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_Aura_v33"
+gui.Name = "olliE_Aura_v34"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
@@ -49,7 +48,7 @@ fov.BackgroundTransparency = 1
 fov.Visible = false
 fov.Parent = gui
 local fovS = Instance.new("UIStroke")
-fovS.Color = Color3.fromRGB(200, 35, 45)
+fovS.Color = Color3.fromRGB(255, 50, 50)
 fovS.Thickness = 2
 fovS.Transparency = 0.25
 fovS.Parent = fov
@@ -64,15 +63,14 @@ local function mkESP(p)
     e.box.Visible = false
     e.box.Parent = gui
     e.st = Instance.new("UIStroke")
-    e.st.Color = Color3.fromRGB(255, 80, 80)
-    e.st.Thickness = 1.8
-    e.st.Transparency = 0.2
+    e.st.Color = Color3.fromRGB(255, 70, 70)
+    e.st.Thickness = 2
     e.st.Parent = e.box
 
     e.hpBg = Instance.new("Frame")
     e.hpBg.Size = UDim2.new(0, 3, 1, 0)
     e.hpBg.Position = UDim2.new(-1, -5, 0, 0)
-    e.hpBg.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    e.hpBg.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
     e.hpBg.BorderSizePixel = 0
     e.hpBg.Parent = e.box
 
@@ -80,17 +78,17 @@ local function mkESP(p)
     e.hpFill.Size = UDim2.new(1, 0, 1, 0)
     e.hpFill.Position = UDim2.new(0, 0, 1, 0)
     e.hpFill.AnchorPoint = Vector2.new(0, 1)
-    e.hpFill.BackgroundColor3 = Color3.fromRGB(0, 220, 90)
+    e.hpFill.BackgroundColor3 = Color3.fromRGB(0, 230, 90)
     e.hpFill.BorderSizePixel = 0
     e.hpFill.Parent = e.hpBg
 
     e.name = Instance.new("TextLabel")
-    e.name.Size = UDim2.new(1, 160, 0, 16)
-    e.name.Position = UDim2.new(0, -80, 0, -18)
+    e.name.Size = UDim2.new(1, 180, 0, 16)
+    e.name.Position = UDim2.new(0, -90, 0, -18)
     e.name.BackgroundTransparency = 1
     e.name.Text = p.Name
     e.name.TextColor3 = Color3.new(1, 1, 1)
-    e.name.TextStrokeTransparency = 0.2
+    e.name.TextStrokeTransparency = 0.15
     e.name.Font = Enum.Font.GothamBold
     e.name.TextSize = 12
     e.name.Parent = e.box
@@ -106,8 +104,8 @@ end)
 
 -- Panel
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 280, 0, 340)
-main.Position = UDim2.new(0.5, -140, 0.5, -170)
+main.Size = UDim2.new(0, 270, 0, 260)
+main.Position = UDim2.new(0.5, -135, 0.5, -130)
 main.BackgroundColor3 = Color3.fromRGB(250, 250, 252)
 main.BorderSizePixel = 0
 main.Active = true
@@ -122,30 +120,30 @@ ms.Thickness = 2
 ms.Parent = main
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -36, 0, 30)
-title.Position = UDim2.new(0, 18, 0, 10)
+title.Size = UDim2.new(1, -36, 0, 28)
+title.Position = UDim2.new(0, 16, 0, 8)
 title.BackgroundTransparency = 1
-title.Text = "🎄 olliE // AURA v33 🎄"
+title.Text = "🎄 olliE // AURA v34 🎄"
 title.TextColor3 = Color3.fromRGB(180, 25, 35)
 title.Font = Enum.Font.GothamBold
-title.TextSize = 14
+title.TextSize = 13
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = main
 
 local status = Instance.new("TextLabel")
-status.Size = UDim2.new(1, -36, 0, 18)
-status.Position = UDim2.new(0, 18, 0, 40)
+status.Size = UDim2.new(1, -32, 0, 16)
+status.Position = UDim2.new(0, 16, 0, 36)
 status.BackgroundTransparency = 1
-status.Text = "IDLE"
+status.Text = "IDLE | V = aura"
 status.TextColor3 = Color3.fromRGB(120, 130, 150)
-status.Font = Enum.Font.Gotham
+status.Font = Enum.Font.GothamBold
 status.TextSize = 11
 status.TextXAlignment = Enum.TextXAlignment.Left
 status.Parent = main
 
 local tgtLbl = Instance.new("TextLabel")
-tgtLbl.Size = UDim2.new(1, -36, 0, 16)
-tgtLbl.Position = UDim2.new(0, 18, 0, 56)
+tgtLbl.Size = UDim2.new(1, -32, 0, 16)
+tgtLbl.Position = UDim2.new(0, 16, 0, 52)
 tgtLbl.BackgroundTransparency = 1
 tgtLbl.Text = "target: none"
 tgtLbl.TextColor3 = Color3.fromRGB(140, 140, 160)
@@ -157,7 +155,7 @@ tgtLbl.Parent = main
 local function mkSlider(label, y, min, max, def, cb)
     local l = Instance.new("TextLabel")
     l.Size = UDim2.new(0.5, 0, 0, 14)
-    l.Position = UDim2.new(0, 18, 0, y)
+    l.Position = UDim2.new(0, 16, 0, y)
     l.BackgroundTransparency = 1
     l.Text = label
     l.TextColor3 = Color3.fromRGB(120, 30, 40)
@@ -167,7 +165,7 @@ local function mkSlider(label, y, min, max, def, cb)
     l.Parent = main
 
     local v = Instance.new("TextLabel")
-    v.Size = UDim2.new(0.5, -18, 0, 14)
+    v.Size = UDim2.new(0.5, -16, 0, 14)
     v.Position = UDim2.new(0.5, 0, 0, y)
     v.BackgroundTransparency = 1
     v.Text = tostring(def)
@@ -178,14 +176,11 @@ local function mkSlider(label, y, min, max, def, cb)
     v.Parent = main
 
     local track = Instance.new("Frame")
-    track.Size = UDim2.new(1, -36, 0, 8)
-    track.Position = UDim2.new(0, 18, 0, y + 16)
+    track.Size = UDim2.new(1, -32, 0, 7)
+    track.Position = UDim2.new(0, 16, 0, y + 15)
     track.BackgroundColor3 = Color3.fromRGB(230, 225, 230)
     track.BorderSizePixel = 0
     track.Parent = main
-    local tc = Instance.new("UICorner")
-    tc.CornerRadius = UDim.new(1, 0)
-    tc.Parent = track
 
     local fill = Instance.new("Frame")
     fill.Size = UDim2.new((def - min) / (max - min), 0, 1, 0)
@@ -195,7 +190,7 @@ local function mkSlider(label, y, min, max, def, cb)
 
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(1, 0, 0, 22)
-    btn.Position = UDim2.new(0, 0, 0, -9)
+    btn.Position = UDim2.new(0, 0, 0, -8)
     btn.BackgroundTransparency = 1
     btn.Text = ""
     btn.Parent = track
@@ -222,85 +217,30 @@ local function mkSlider(label, y, min, max, def, cb)
     end)
 end
 
-mkSlider("RANGE", 82, 10, 300, C.range, function(x) C.range = x end)
-mkSlider("ATTACK RANGE", 118, 4, 30, C.atk, function(x) C.atk = x end)
-mkSlider("CPS", 154, 2, 25, C.cps, function(x) C.cps = x end)
-mkSlider("WALKSPEED", 190, 16, 80, C.speed, function(x) C.speed = x end)
+mkSlider("RANGE", 76, 10, 300, C.range, function(x) C.range = x end)
+mkSlider("ATTACK RANGE", 110, 3, 30, C.atk, function(x) C.atk = x end)
+mkSlider("CPS", 144, 2, 25, C.cps, function(x) C.cps = x end)
+mkSlider("WALKSPEED", 178, 16, 80, C.speed, function(x) C.speed = x end)
 
-local function mkToggle(label, y, def, cb)
-    local l = Instance.new("TextLabel")
-    l.Size = UDim2.new(1, -70, 0, 22)
-    l.Position = UDim2.new(0, 18, 0, y)
-    l.BackgroundTransparency = 1
-    l.Text = label
-    l.TextColor3 = Color3.fromRGB(120, 30, 40)
-    l.Font = Enum.Font.GothamBold
-    l.TextSize = 11
-    l.TextXAlignment = Enum.TextXAlignment.Left
-    l.Parent = main
+local foot = Instance.new("TextLabel")
+foot.Size = UDim2.new(1, -32, 0, 16)
+foot.Position = UDim2.new(0, 16, 0, 232)
+foot.BackgroundTransparency = 1
+foot.Text = "V kill aura | TAB hide | auto-follow"
+foot.TextColor3 = Color3.fromRGB(150, 130, 150)
+foot.Font = Enum.Font.Gotham
+foot.TextSize = 10
+foot.Parent = main
 
-    local sw = Instance.new("Frame")
-    sw.Size = UDim2.new(0, 40, 0, 20)
-    sw.Position = UDim2.new(1, -58, 0, y + 1)
-    sw.BackgroundColor3 = def and Color3.fromRGB(0, 160, 80) or Color3.fromRGB(210, 200, 200)
-    sw.BorderSizePixel = 0
-    sw.Parent = main
-    local sc = Instance.new("UICorner")
-    sc.CornerRadius = UDim.new(1, 0)
-    sc.Parent = sw
-
-    local knob = Instance.new("Frame")
-    knob.Size = UDim2.new(0, 14, 0, 14)
-    knob.Position = def and UDim2.new(1, -16, 0, 3) or UDim2.new(0, 2, 0, 3)
-    knob.BackgroundColor3 = Color3.new(1, 1, 1)
-    knob.BorderSizePixel = 0
-    knob.Parent = sw
-    local kc = Instance.new("UICorner")
-    kc.CornerRadius = UDim.new(1, 0)
-    kc.Parent = knob
-
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 22)
-    btn.BackgroundTransparency = 1
-    btn.Text = ""
-    btn.Parent = sw
-
-    local state = def
-    btn.MouseButton1Click:Connect(function()
-        state = not state
-        sw.BackgroundColor3 = state and Color3.fromRGB(0, 160, 80) or Color3.fromRGB(210, 200, 200)
-        knob.Position = state and UDim2.new(1, -16, 0, 3) or UDim2.new(0, 2, 0, 3)
-        cb(state)
-    end)
+local function getRoot(p)
+    local ch = p.Character
+    return ch and ch:FindFirstChild("HumanoidRootPart")
 end
 
-mkToggle("FOLLOW TARGET", 228, C.follow, function(v) C.follow = v end)
-mkToggle("ESP", 252, C.esp, function(v) C.esp = v end)
-mkToggle("TEAM CHECK", 276, C.team, function(v) C.team = v end)
-
-local partBtn = Instance.new("TextButton")
-partBtn.Size = UDim2.new(1, -36, 0, 24)
-partBtn.Position = UDim2.new(0, 18, 0, 302)
-partBtn.BackgroundColor3 = Color3.fromRGB(210, 40, 50)
-partBtn.Text = "TARGET: " .. C.part
-partBtn.TextColor3 = Color3.new(1, 1, 1)
-partBtn.Font = Enum.Font.GothamBold
-partBtn.TextSize = 11
-partBtn.BorderSizePixel = 0
-partBtn.Parent = main
-local pbc = Instance.new("UICorner")
-pbc.CornerRadius = UDim.new(0, 6)
-pbc.Parent = partBtn
-
-partBtn.MouseButton1Click:Connect(function()
-    pi = pi % #parts + 1
-    C.part = parts[pi]
-    partBtn.Text = "TARGET: " .. C.part
-end)
-
-local function partOf(ch, name)
+local function getAimPart(p)
+    local ch = p.Character
     if not ch then return nil end
-    return ch:FindFirstChild(name) or ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("Head")
+    return ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("Head")
 end
 
 local function valid(p)
@@ -323,39 +263,39 @@ local function hasLOS(from, p, part)
 end
 
 local function findTarget()
-    local ch = LP.Character
-    local root = ch and ch:FindFirstChild("HumanoidRootPart")
-    local head = ch and ch:FindFirstChild("Head")
-    local origin = root and root.Position or Cam.CFrame.Position
-    local eye = head and head.Position or origin
+    local myRoot = getRoot(LP)
+    local myHead = LP.Character and LP.Character:FindFirstChild("Head")
+    local origin = myRoot and myRoot.Position or Cam.CFrame.Position
+    local eye = myHead and myHead.Position or origin
     local sc = Cam.ViewportSize / 2
-    local best, bestPart, bestScore = nil, nil, math.huge
+    local best, bestScore = nil, math.huge
 
     for _, p in ipairs(Players:GetPlayers()) do
         if not valid(p) then continue end
-        local part = partOf(p.Character, C.part)
+        local part = getAimPart(p)
         if not part then continue end
         local d = (part.Position - origin).Magnitude
         if d < 1 or d > C.range then continue end
 
         local sp, on = Cam:WorldToViewportPoint(part.Position)
-        local cd = math.huge
+        local cd = 9999
         if on then
             cd = math.sqrt((sp.X - sc.X)^2 + (sp.Y - sc.Y)^2)
         end
         local los = hasLOS(eye, p, part)
-        local score = d * 0.4 + cd * 1.2
-        if not los then score += 400 end
-        if not on then score += 250 end
+        local score = d * 0.5 + cd * 1.5
+        if not los then score += 350 end
+        if not on then score += 200 end
 
         if score < bestScore then
-            bestScore = score; best = p; bestPart = part
+            bestScore = score
+            best = p
         end
     end
-    return best, bestPart
+    return best
 end
 
-local function scriptable(on)
+local function setScriptable(on)
     pcall(function()
         if on then
             if Cam.CameraType ~= Enum.CameraType.Scriptable then
@@ -371,24 +311,27 @@ local function scriptable(on)
     end)
 end
 
-local function ctrls(disable)
-    if disable == ctrlsOff then return end
-    ctrlsOff = disable
+local function setCtrls(off)
+    if off == ctrlsOff then return end
+    ctrlsOff = off
     pcall(function()
         local ps = LP:FindFirstChild("PlayerScripts")
         if ps and ps:FindFirstChild("PlayerModule") then
             local pm = require(ps.PlayerModule)
             local c = pm:GetControls()
-            if disable then c:Disable() else c:Enable() end
+            if off then c:Disable() else c:Enable() end
         end
     end)
 end
 
-local function aimBody(pos)
+local function hardLock(part, p)
+    local aimPos = part.Position
+    -- 1. Snap camera directly on aim point (no slow drift)
     pcall(function()
         local cp = Cam.CFrame.Position
-        Cam.CFrame = Cam.CFrame:Lerp(CFrame.lookAt(cp, pos), 0.65)
+        Cam.CFrame = CFrame.lookAt(cp, aimPos)
     end)
+    -- 2. Snap root and neck straight to aim point
     pcall(function()
         local ch = LP.Character
         if not ch then return end
@@ -396,29 +339,49 @@ local function aimBody(pos)
         local head = ch:FindFirstChild("Head")
         local hum = ch:FindFirstChildOfClass("Humanoid")
         if root then
-            local dir = pos - root.Position
+            local dir = aimPos - root.Position
             local flat = Vector3.new(dir.X, 0, dir.Z)
-            if flat.Magnitude > 0.01 then
+            if flat.Magnitude > 0.001 then
                 root.CFrame = CFrame.lookAt(root.Position, root.Position + flat.Unit)
             end
             if hum then hum.AutoRotate = false end
         end
         if head and head:FindFirstChild("Neck") then
-            local dir = pos - head.Position
-            local pitch = math.asin(math.clamp(dir.Unit.Y, -1, 1)) * 0.55
-            head.Neck.C0 = CFrame.new(0, 0.8, 0) * CFrame.Angles(pitch, 0, 0)
+            local dir = aimPos - head.Position
+            local yaw = math.atan2(-dir.X, -dir.Z)
+            local pitch = math.asin(math.clamp(dir.Unit.Y, -1, 1))
+            head.Neck.C0 = CFrame.new(0, 0.8, 0) * CFrame.Angles(pitch, yaw, 0)
         end
     end)
 end
 
-local function swing()
+-- Swing only when crosshair is actually aligned with target
+local function swingIfAligned(p, part, dist)
+    if dist > C.atk then return end
+    local camLook = Cam.CFrame.LookVector
+    local toTarget = (part.Position - Cam.CFrame.Position).Unit
+    local dot = camLook:Dot(toTarget)
+    if dot < 0.985 then return end -- must be within ~10 degrees dead-center
+
     local now = tick()
     if now - lastAtk < 1 / math.max(C.cps, 1) then return end
     lastAtk = now
+
     local ch = LP.Character
-    if not ch then return end
-    local tool = ch:FindFirstChildOfClass("Tool")
-    if tool then pcall(function() tool:Activate() end) end
+    if ch then
+        local tool = ch:FindFirstChildOfClass("Tool")
+        if tool then
+            pcall(function() tool:Activate() end)
+        end
+    end
+    -- Lifesteal mouse swing at exact center of target on screen
+    pcall(function()
+        local sp, on = Cam:WorldToViewportPoint(part.Position)
+        if on then
+            VU:CaptureController()
+            VU:ClickButton1(Vector2.new(sp.X, sp.Y))
+        end
+    end)
 end
 
 local function chase(p)
@@ -428,8 +391,9 @@ local function chase(p)
         local root = ch:FindFirstChild("HumanoidRootPart")
         local hum = ch:FindFirstChildOfClass("Humanoid")
         if not root or not hum then return end
-        local tr = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+        local tr = getRoot(p)
         if not tr then return end
+
         local diff = tr.Position - root.Position
         local flat = Vector3.new(diff.X, 0, diff.Z)
         local d = flat.Magnitude
@@ -437,17 +401,17 @@ local function chase(p)
         if C.follow then
             if not savedSpd then savedSpd = hum.WalkSpeed end
             hum.WalkSpeed = C.speed
-            if d > C.atk * 0.8 then
+            if d > C.atk * 0.85 then
                 hum:Move(flat.Unit, false)
-                if diff.Y > 3.5 and hum.FloorMaterial ~= Enum.Material.Air then hum.Jump = true end
+                if diff.Y > 3.2 and hum.FloorMaterial ~= Enum.Material.Air then
+                    hum.Jump = true
+                end
             else
                 hum:Move(Vector3.zero, false)
             end
         else
             hum:Move(Vector3.zero, false)
         end
-
-        if d <= C.atk then swing() end
     end)
 end
 
@@ -469,32 +433,39 @@ local function restore()
 end
 
 RunService:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function()
+    -- Tight ESP: anchored directly to the real avatar box
     pcall(function()
         if C.esp then
-            local lpRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-            local myPos = lpRoot and lpRoot.Position or Cam.CFrame.Position
+            local myRoot = getRoot(LP)
+            local myPos = myRoot and myRoot.Position or Cam.CFrame.Position
             for p, e in pairs(esp) do
                 local ch = p.Character
                 local head = ch and ch:FindFirstChild("Head")
                 local root = ch and ch:FindFirstChild("HumanoidRootPart")
                 local hum = ch and ch:FindFirstChildOfClass("Humanoid")
                 if head and root and hum and hum.Health > 0 then
-                    local top, ok1 = Cam:WorldToViewportPoint(head.Position + Vector3.new(0, 1.4, 0))
-                    local bot, ok2 = Cam:WorldToViewportPoint(root.Position - Vector3.new(0, 3, 0))
-                    if ok1 and ok2 then
-                        local h = math.abs(bot.Y - top.Y)
-                        local w = h * 0.55
+                    local top, ok1 = Cam:WorldToViewportPoint(head.Position + Vector3.new(0, 0.55, 0))
+                    local bot, ok2 = Cam:WorldToViewportPoint(root.Position - Vector3.new(0, 2.9, 0))
+                    if ok1 and ok2 and bot.Y > top.Y then
+                        local h = bot.Y - top.Y
+                        local w = h * 0.58
                         e.box.Size = UDim2.new(0, w, 0, h)
                         e.box.Position = UDim2.new(0, top.X - w / 2, 0, top.Y)
                         e.box.Visible = true
 
-                        local r = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
-                        e.hpFill.Size = UDim2.new(1, 0, r, 0)
-                        e.hpFill.BackgroundColor3 = Color3.fromRGB(math.floor(255 * (1 - r)), math.floor(220 * r), 50)
-
-                        e.name.Text = string.format("%s [%d/%d] %dm", p.Name, math.floor(hum.Health), math.floor(hum.MaxHealth), math.floor((root.Position - myPos).Magnitude))
-                        e.name.TextColor3 = (target == p) and Color3.fromRGB(255, 230, 60) or Color3.new(1, 1, 1)
-                        e.st.Color = (target == p) and Color3.fromRGB(255, 230, 50) or Color3.fromRGB(255, 80, 80)
+                        local ratio = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+                        e.hpFill.Size = UDim2.new(1, 0, ratio, 0)
+                        e.hpFill.BackgroundColor3 = Color3.fromRGB(
+                            math.floor(255 * (1 - ratio)),
+                            math.floor(230 * ratio),
+                            40
+                        )
+                        e.name.Text = string.format("%s [%d/%d] %dm",
+                            p.Name, math.floor(hum.Health), math.floor(hum.MaxHealth),
+                            math.floor((root.Position - myPos).Magnitude))
+                        e.name.TextColor3 = (target == p) and Color3.fromRGB(255, 235, 50) or Color3.new(1, 1, 1)
+                        e.st.Color = (target == p) and Color3.fromRGB(255, 235, 50) or Color3.fromRGB(255, 70, 70)
+                        e.st.Thickness = (target == p) and 2.5 or 1.8
                     else
                         e.box.Visible = false
                     end
@@ -508,34 +479,37 @@ RunService:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, 
     end)
 
     if not C.on then
-        scriptable(false); restore(); ctrls(false)
+        setScriptable(false); restore(); setCtrls(false)
         target = nil
         fov.Visible = false
-        status.Text = "IDLE"
+        status.Text = "IDLE | V = aura"
         tgtLbl.Text = "target: none"
         return
     end
 
-    scriptable(true); ctrls(true)
+    setScriptable(true); setCtrls(true)
 
     pcall(function()
         if target then
             local ok = valid(target)
             if ok then
-                local r = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-                local tp = partOf(target.Character, C.part)
+                local r = getRoot(LP)
+                local tp = getAimPart(target)
                 if not r or not tp or (tp.Position - r.Position).Magnitude > C.range then ok = false end
             end
             if not ok then target = nil end
         end
         if not target then
-            local p = findTarget()
-            if p then target = p end
+            target = findTarget()
         end
+
         if target then
-            local part = partOf(target.Character, C.part)
-            if part then
-                aimBody(part.Position)
+            local part = getAimPart(target)
+            local myRoot = getRoot(LP)
+            if part and myRoot then
+                hardLock(part, target)
+                local dist = (part.Position - myRoot.Position).Magnitude
+                swingIfAligned(target, part, dist)
                 chase(target)
             end
         end
@@ -552,7 +526,7 @@ UIS.InputBegan:Connect(function(inp, gp)
         C.on = not C.on
         if not C.on then
             target = nil
-            scriptable(false); restore(); ctrls(false)
+            setScriptable(false); restore(); setCtrls(false)
         end
         print("[olliE] Aura:", C.on and "ON" or "OFF")
     elseif inp.KeyCode == Enum.KeyCode.Tab then
@@ -564,4 +538,4 @@ WS:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Cam = WS.CurrentCamera
 end)
 
-print("=== V33 LOADED OK ===")
+print("=== V34 LOADED OK ===")

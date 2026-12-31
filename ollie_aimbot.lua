@@ -1,13 +1,14 @@
-print("✅ V50 2027 START")
+print("✅ V51 2027 START")
 local P = game:GetService("Players")
 local RS = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local WS = game:GetService("Workspace")
 local VU = game:GetService("VirtualUser")
+local SG = game:GetService("StarterGui")
 local LP = P.LocalPlayer
 local Cam = WS.CurrentCamera
 
-for _, n in ipairs({"olliE_Aura","olliE_AuraLoop","olliE_KillAuraLoop","olliE_AimbotLoop"}) do
+for _, n in ipairs({"olliE_Aura","olliE_AuraLoop","olliE_KillAuraLoop","olliE_AimbotLoop","olliE_Chase"}) do
     pcall(function() RS:UnbindFromRenderStep(n) end)
 end
 
@@ -18,12 +19,11 @@ pcall(function()
     end
 end)
 
--- eq / core gui bezpieczne
+-- eq / core gui
 pcall(function()
-    local sg = game:GetService("StarterGui")
-    sg:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
-    sg:SetCoreGuiEnabled(Enum.CoreGuiType.Health, true)
-    sg:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true)
+    SG:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
+    SG:SetCoreGuiEnabled(Enum.CoreGuiType.Health, true)
+    SG:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true)
 end)
 pcall(function()
     UIS.MouseBehavior = Enum.MouseBehavior.Default
@@ -41,12 +41,12 @@ for _, c in ipairs(pg:GetChildren()) do
     end
 end
 
-local C = { on = true, range = 240, atk = 12, cps = 4, follow = true, speed = 30, esp = true }
-local tgt, lastAtk, lastEquip, oldSpd, ctrlOff = nil, 0, 0, nil, false
+local C = { on = true, range = 240, atk = 12, cps = 4, follow = true, speed = 28, esp = true }
+local tgt, lastAtk, lastEquip, oldSpd = nil, 0, 0, nil
 
 -- GUI 2027
 local gui = Instance.new("ScreenGui")
-gui.Name = "olliE_2027_v50"
+gui.Name = "olliE_2027_v51"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
@@ -117,32 +117,6 @@ local function mkBtn(text, x, y, w, color, cb)
     return b
 end
 
-local function setCtrl(off)
-    if off == ctrlOff then return end
-    ctrlOff = off
-    pcall(function()
-        local psm = LP:FindFirstChild("PlayerScripts")
-        if psm and psm:FindFirstChild("PlayerModule") then
-            local pm = require(psm.PlayerModule)
-            local ctr = pm:GetControls()
-            if off then ctr:Disable() else ctr:Enable() end
-        end
-    end)
-end
-
-local function restoreChar()
-    pcall(function()
-        local ch = LP.Character
-        if ch then
-            local hum = ch:FindFirstChildOfClass("Humanoid")
-            if hum then
-                hum.AutoRotate = true
-                if oldSpd then hum.WalkSpeed = oldSpd; oldSpd = nil end
-            end
-        end
-    end)
-end
-
 local auraBtn
 auraBtn = mkBtn("AURA: ON", 12, 76, 118, Color3.fromRGB(0, 160, 80), function()
     C.on = not C.on
@@ -150,8 +124,13 @@ auraBtn = mkBtn("AURA: ON", 12, 76, 118, Color3.fromRGB(0, 160, 80), function()
     auraBtn.BackgroundColor3 = C.on and Color3.fromRGB(0, 160, 80) or Color3.fromRGB(180, 40, 50)
     if not C.on then
         tgt = nil
-        setCtrl(false)
-        restoreChar()
+        pcall(function()
+            local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+            if h then
+                h.AutoRotate = true
+                if oldSpd then h.WalkSpeed = oldSpd; oldSpd = nil end
+            end
+        end)
     end
 end)
 
@@ -292,7 +271,6 @@ local function attack(part, dist)
     local now = tick()
     if now - lastAtk < 1 / math.max(C.cps, 1) then return end
     lastAtk = now
-
     equipOnce()
     local ch = LP.Character
     if ch then
@@ -302,7 +280,6 @@ local function attack(part, dist)
             pcall(function() tool:Activate() end)
         end
     end
-
     pcall(function()
         local vp = Cam.ViewportSize
         local sp, ok = Cam:WorldToViewportPoint(part.Position)
@@ -313,22 +290,33 @@ local function attack(part, dist)
     pcall(function() if mouse1click then mouse1click() end end)
 end
 
--- Całe ciało idzie przez root.CFrame (client network ownership = zawsze działa)
-local function moveBodyTo(part, root, hum, dt)
+-- Główny ruch ciała: root.CFrame krok w stronę celu + Move
+local function stepBody(part, root, hum, dt)
+    if not C.follow then return end
     local diff = part.Position - root.Position
     local flat = Vector3.new(diff.X, 0, diff.Z)
     local d = flat.Magnitude
-    if d > 0.01 and C.follow then
-        local dir = flat.Unit
-        -- direct CFrame step
-        local step = math.min(C.speed * dt, d)
-        root.CFrame = CFrame.lookAt(root.Position + dir * step, root.Position + dir * step + dir)
-        -- animation / fallback move
-        hum:Move(dir, false)
-        if hum.FloorMaterial ~= Enum.Material.Air then
-            hum.AutoRotate = false
+    if d < 0.05 then return end
+    local dir = flat.Unit
+
+    if not oldSpd then oldSpd = hum.WalkSpeed end
+    hum.WalkSpeed = C.speed
+
+    if d > C.atk * 0.55 then
+        local step = math.min(C.speed * dt, d - C.atk * 0.45)
+        if step > 0 then
+            local newPos = root.Position + dir * step
+            root.CFrame = CFrame.lookAt(newPos, newPos + dir)
         end
+        hum:Move(dir, false)
+        if diff.Y > 2.5 and hum.FloorMaterial ~= Enum.Material.Air then
+            hum.Jump = true
+        end
+    else
+        root.CFrame = CFrame.lookAt(root.Position, root.Position + dir)
+        hum:Move(Vector3.zero, false)
     end
+    hum.AutoRotate = false
 end
 
 RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function(dt)
@@ -379,7 +367,7 @@ RS:BindToRenderStep("olliE_Aura", Enum.RenderPriority.Camera.Value + 1, function
             if part and root and hum then
                 Cam.CFrame = CFrame.lookAt(Cam.CFrame.Position, part.Position)
                 local d = (part.Position - root.Position).Magnitude
-                moveBodyTo(part, root, hum, dt)
+                stepBody(part, root, hum, dt)
                 attack(part, d)
             end
         end
@@ -398,8 +386,13 @@ UIS.InputBegan:Connect(function(inp, gp)
         auraBtn.BackgroundColor3 = C.on and Color3.fromRGB(0, 160, 80) or Color3.fromRGB(180, 40, 50)
         if not C.on then
             tgt = nil
-            setCtrl(false)
-            restoreChar()
+            pcall(function()
+                local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+                if h then
+                    h.AutoRotate = true
+                    if oldSpd then h.WalkSpeed = oldSpd; oldSpd = nil end
+                end
+            end)
         end
     elseif inp.KeyCode == Enum.KeyCode.Tab then
         gui.Enabled = not gui.Enabled
@@ -410,4 +403,4 @@ WS:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     Cam = WS.CurrentCamera
 end)
 
-print("✅ V50 2027 LOADED OK")
+print("✅ V51 2027 LOADED OK")
